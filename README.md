@@ -48,7 +48,7 @@ flowchart TB
     AUDIT --> API
 ```
 
-The runtime is intentionally small: a typed workflow contract, deterministic topological ordering, an opt-in action registry, persisted approvals, and transactional SQLite state/audit writes.
+The runtime is intentionally small: a typed workflow contract, deterministic topological ordering, dependency-scoped result references, an opt-in action registry, persisted approvals, and transactional SQLite state/audit writes. A step can consume an earlier result with an exact `{"$ref":"step_id.path.to.value"}` expression. DESIGN rejects references to unknown steps and steps outside the dependency chain; EXECUTE resolves the value from the persisted result of the completed dependency.
 
 ## Three operating modes
 
@@ -66,7 +66,7 @@ The repository includes a runnable order-intake scenario with three deterministi
 |---|---|---|
 | **Order intake** | Validate customer, order ID, SKUs, and positive quantities. | Rejects malformed orders. |
 | **Inventory** | Check all requested stock before changing inventory. | Reserves stock only after approval; no partial reservation on shortage. |
-| **Fulfillment** | Build a stable pick manifest from the accepted order. | Emits a deterministic local manifest; does not call a carrier. |
+| **Fulfillment** | Consume the validated order and the actual inventory reservation output. | Builds its pick list from the reserved quantities; does not call a carrier. |
 
 The sample order `VC-2048` contains one keyboard and two mice. The executable integration test verifies this complete lifecycle:
 
@@ -136,6 +136,8 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000) for the operations workspace
 - Workflow models reject undeclared fields and malformed step identifiers.
 - Dependency validation rejects unknown references, self-edges, duplicate IDs, and cycles.
 - Execution order is deterministic.
+- Result references can only read completed transitive dependencies; missing paths fail the consuming step before its handler runs.
+- Downstream agents receive the actual JSON result of upstream agents, not a copy of the original workflow input.
 - Simulation never invokes registered handlers.
 - Execution invokes only explicitly registered action names.
 - Approval records survive process restarts and are included in the audit trail.
