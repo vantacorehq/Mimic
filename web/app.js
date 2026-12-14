@@ -1,0 +1,150 @@
+const workflowInput = document.querySelector("#workflow");
+const simulateButton = document.querySelector("#simulate");
+const executeButton = document.querySelector("#execute");
+const approveButton = document.querySelector("#approve");
+const statusNode = document.querySelector("#run-status");
+const stepsNode = document.querySelector("#steps");
+const eventsNode = document.querySelector("#events");
+const approvalNode = document.querySelector("#approval");
+const approvalLabel = document.querySelector("#approval-label");
+const eventCount = document.querySelector("#event-count");
+const toastNode = document.querySelector("#toast");
+
+let activeRun = null;
+let approvalStep = null;
+
+function toast(message) {
+  toastNode.textContent = message;
+  toastNode.classList.add("show");
+  window.clearTimeout(toast.timer);
+  toast.timer = window.setTimeout(() => toastNode.classList.remove("show"), 3200);
+}
+
+function setBusy(busy) {
+  simulateButton.disabled = busy;
+  executeButton.disabled = busy;
+  approveButton.disabled = busy;
+}
+
+function setStatus(status) {
+  statusNode.textContent = status.replaceAll("_", " ").toUpperCase();
+  statusNode.className = "status " + status;
+}
+
+function renderSteps(run) {
+  stepsNode.className = "steps";
+  stepsNode.replaceChildren();
+  run.steps.forEach((step, index) => {
+    const row = document.createElement("div");
+    row.className = "step " + step.status;
+    const indexNode = document.createElement("span");
+    indexNode.className = "step-index";
+    indexNode.textContent = String(index + 1).padStart(2, "0");
+    const copy = document.createElement("div");
+    const name = document.createElement("div");
+    name.className = "step-name";
+    name.textContent = step.step_id;
+    const action = document.createElement("div");
+    action.className = "step-action";
+    const definition = run.workflow.steps.find((item) => item.id === step.step_id);
+    action.textContent = definition ? definition.action : "unknown action";
+    copy.append(name, action);
+    const state = document.createElement("span");
+    state.className = "step-state";
+    state.textContent = step.status.replaceAll("_", " ");
+    row.append(indexNode, copy, state);
+    stepsNode.append(row);
+  });
+}
+
+function renderEvents(events) {
+  eventsNode.className = "events";
+  eventsNode.replaceChildren();
+  eventCount.textContent = events.length + " EVENTS";
+  events.forEach((event) => {
+    const row = document.createElement("div");
+    row.className = "event";
+    const mark = document.createElement("span");
+    mark.className = "event-mark";
+    const type = document.createElement("span");
+    type.className = "event-type";
+    type.textContent = event.type;
+    const time = document.createElement("span");
+    time.className = "event-time";
+    time.textContent = new Date(event.created_at).toLocaleTimeString();
+    const payload = document.createElement("span");
+    payload.className = "event-payload";
+    payload.textContent = JSON.stringify(event.payload);
+    row.append(mark, type, time, payload);
+    eventsNode.append(row);
+  });
+}
+
+async function refreshRun(runId) {
+  const [runResponse, eventResponse] = await Promise.all([
+    fetch("/runs/" + encodeURIComponent(runId)),
+    fetch("/runs/" + encodeURIComponent(runId) + "/events"),
+  ]);
+  if (!runResponse.ok || !eventResponse.ok) throw new Error("Could not load run state.");
+  const run = await runResponse.json();
+  const events = await eventResponse.json();
+  activeRun = run;
+  setStatus(run.status);
+  renderSteps(run);
+  renderEvents(events);
+  const waiting = run.steps.find((step) => step.status === "awaiting_approval");
+  approvalStep = waiting ? waiting.step_id : null;
+  approvalNode.classList.toggle("hidden", !approvalStep);
+  if (waiting) {
+    approvalLabel.textContent = "Step “" + waiting.step_id + "” is paused until approval.";
+  }
+  return run;
+}
+
+async function startRun(mode) {
+  let workflow;
+  try {
+    workflow = JSON.parse(workflowInput.value);
+  } catch (error) {
+    toast("Workflow JSON is invalid: " + error.message);
+    return;
+  }
+  setBusy(true);
+  try {
+    const response = await fetch("/runs", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ mode, workflow }),
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.detail || "Run creation failed.");
+    await refreshRun(payload.id);
+    toast(mode === "simulate" ? "Simulation completed without invoking actions." : "Execution started.");
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    setBusy(false);
+  }
+}
+
+simulateButton.addEventListener("click", () => startRun("simulate"));
+executeButton.addEventListener("click", () => startRun("execute"));
+approveButton.addEventListener("click", async () => {
+  if (!activeRun || !approvalStep) return;
+  setBusy(true);
+  try {
+    const response = await fetch("/runs/" + encodeURIComponent(activeRun.id) + "/approve", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ step_id: approvalStep, approved_by: "workspace-operator" }),
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.detail || "Approval failed.");
+    await refreshRun(activeRun.id);
+    toast("Approval recorded. Workflow resumed.");
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    setBusy(false);
+  }
+});
