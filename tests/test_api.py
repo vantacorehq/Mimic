@@ -98,3 +98,10 @@ def test_design_validation_rejects_unknown_actions(tmp_path, monkeypatch):
     )
 
     assert response.status_code == 422
+
+def test_inventory_endpoint_returns_persisted_stock():
+    response = TestClient(api.app).get("/inventory")
+    assert response.status_code == 200
+    assert response.json()["items"]["KEYBOARD"] >= 0
+    assert response.json()["items"]["MOUSE"] >= 0
+
