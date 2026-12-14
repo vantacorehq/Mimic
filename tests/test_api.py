@@ -5,12 +5,10 @@ from mimic.runtime import Runtime
 from mimic.store import Store
 
 
-
 def test_health_endpoint():
     response = TestClient(api.app).get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
-
 
 
 def test_create_simulation_and_read_events(tmp_path, monkeypatch):
@@ -36,7 +34,6 @@ def test_create_simulation_and_read_events(tmp_path, monkeypatch):
     assert [event["type"] for event in events][-1] == "run.simulated"
 
 
-
 def test_unknown_action_returns_validation_error(tmp_path, monkeypatch):
     monkeypatch.setattr(api, "runtime", Runtime(Store(str(tmp_path / "invalid.sqlite3"))))
     response = TestClient(api.app).post(
@@ -53,7 +50,6 @@ def test_unknown_action_returns_validation_error(tmp_path, monkeypatch):
     assert response.status_code == 422
 
 
-
 def test_workspace_and_static_assets_are_served():
     client = TestClient(api.app)
     page = client.get("/")
@@ -62,7 +58,6 @@ def test_workspace_and_static_assets_are_served():
     asset = client.get("/web/media/mimic-mark.svg")
     assert asset.status_code == 200
     assert "<svg" in asset.text
-
 
 
 def test_design_validation_returns_plan_without_creating_run(tmp_path, monkeypatch):
@@ -89,7 +84,6 @@ def test_design_validation_returns_plan_without_creating_run(tmp_path, monkeypat
     assert response.json()["step_count"] == 2
     assert calls == []
     assert runtime.store.events("missing-run") == []
-
 
 
 def test_design_validation_rejects_unknown_actions(tmp_path, monkeypatch):
