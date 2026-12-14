@@ -205,3 +205,18 @@ def test_missing_result_path_fails_step_without_invoking_handler(runtime):
     assert result["steps"][1]["result"]["error_type"] == "WorkflowError"
     assert calls == []
 
+def test_runtime_requires_explicit_action_registration():
+    instance = Runtime(Store(":memory:"))
+    assert instance.actions == {}
+
+
+def test_invalid_execution_mode_is_rejected_before_persistence(runtime):
+    with pytest.raises(WorkflowError, match="mode"):
+        runtime.create_run(workflow([{"id": "step", "action": "echo"}]), "launch")
+    assert runtime.store.events("missing-run") == []
+
+
+def test_blank_idempotency_key_is_rejected(runtime):
+    with pytest.raises(WorkflowError, match="idempotency key"):
+        runtime.create_run(workflow([{"id": "step", "action": "echo"}]), "simulate", "   ")
+
