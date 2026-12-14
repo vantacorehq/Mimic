@@ -59,3 +59,52 @@ def test_dependency_cycle_is_rejected():
     )
     with pytest.raises(WorkflowError, match="cycle"):
         execution_order(workflow)
+
+def test_result_reference_must_target_a_transitive_dependency():
+    from mimic.graph import validate_result_references
+
+    workflow = make_workflow(
+        [
+            {"id": "source", "action": "echo"},
+            {"id": "consumer", "action": "echo", "input": {"value": {"$ref": "source"}}},
+        ]
+    )
+    with pytest.raises(WorkflowError, match="without depending"):
+        validate_result_references(workflow)
+
+
+def test_result_reference_accepts_transitive_dependency():
+    from mimic.graph import validate_result_references
+
+    workflow = make_workflow(
+        [
+            {"id": "source", "action": "echo"},
+            {"id": "middle", "action": "echo", "depends_on": ["source"]},
+            {
+                "id": "consumer",
+                "action": "echo",
+                "depends_on": ["middle"],
+                "input": {"value": {"$ref": "source.echo"}},
+            },
+        ]
+    )
+    validate_result_references(workflow)
+
+
+def test_malformed_result_reference_is_rejected():
+    from mimic.graph import validate_result_references
+
+    workflow = make_workflow(
+        [
+            {"id": "source", "action": "echo"},
+            {
+                "id": "consumer",
+                "action": "echo",
+                "depends_on": ["source"],
+                "input": {"value": {"$ref": "source..value"}},
+            },
+        ]
+    )
+    with pytest.raises(WorkflowError, match="invalid result reference"):
+        validate_result_references(workflow)
+
