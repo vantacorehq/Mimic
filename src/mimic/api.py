@@ -35,6 +35,14 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.post("/design/validate")
+def validate_design(request: RunRequest) -> dict[str, Any]:
+    try:
+        return runtime.design(request.workflow)
+    except WorkflowError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @app.post("/runs", status_code=201)
 def create_run(
     request: RunRequest,
