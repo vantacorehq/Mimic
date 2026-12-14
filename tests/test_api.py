@@ -12,7 +12,9 @@ def test_health_endpoint():
 
 
 def test_create_simulation_and_read_events(tmp_path, monkeypatch):
-    monkeypatch.setattr(api, "runtime", Runtime(Store(str(tmp_path / "api.sqlite3"))))
+    runtime = Runtime(Store(str(tmp_path / "api.sqlite3")))
+    runtime.register_action("echo", lambda payload: {"echo": payload})
+    monkeypatch.setattr(api, "runtime", runtime)
     client = TestClient(api.app)
     response = client.post(
         "/runs",
