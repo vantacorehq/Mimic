@@ -69,8 +69,7 @@ class InventoryAgent:
             "order_id": order["order_id"],
             "status": "reserved",
             "reservation": [
-                {"sku": sku, "quantity": quantity}
-                for sku, quantity in sorted(requested.items())
+                {"sku": sku, "quantity": quantity} for sku, quantity in sorted(requested.items())
             ],
             "remaining_inventory": {sku: self.inventory[sku] for sku in sorted(requested)},
         }
