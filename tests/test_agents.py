@@ -38,6 +38,10 @@ def test_order_agents_run_from_intake_through_approval_to_audit(tmp_path):
     assert inventory == {"KEYBOARD": 3, "MOUSE": 5}
     assert completed["steps"][1]["result"]["status"] == "reserved"
     assert completed["steps"][2]["result"]["manifest_id"] == "manifest-VC-2048"
+    assert completed["steps"][2]["result"]["pick_list"] == [
+        {"sku": "KEYBOARD", "quantity": 1},
+        {"sku": "MOUSE", "quantity": 2},
+    ]
 
     events = runtime.store.events(paused["id"])
     event_types = [event["type"] for event in events]
