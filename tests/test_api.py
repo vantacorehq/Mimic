@@ -56,3 +56,47 @@ def test_workspace_and_static_assets_are_served():
     asset = client.get("/web/media/mimic-mark.svg")
     assert asset.status_code == 200
     assert "<svg" in asset.text
+
+def test_design_validation_returns_plan_without_creating_run(tmp_path, monkeypatch):
+    runtime = Runtime(Store(str(tmp_path / "design.sqlite3")))
+    calls = []
+    runtime.register_action("inspect", lambda payload: calls.append(payload) or {"ok": True})
+    monkeypatch.setattr(api, "runtime", runtime)
+    client = TestClient(api.app)
+    response = client.post(
+        "/design/validate",
+        json={
+            "mode": "simulate",
+            "workflow": {
+                "name": "design-check",
+                "version": "1",
+                "steps": [
+                    {"id": "release", "action": "inspect", "depends_on": ["prepare"]},
+                    {"id": "prepare", "action": "inspect"},
+                ],
+            },
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["execution_order"] == ["prepare", "release"]
+    assert response.json()["dependency_edges"] == [{"from": "prepare", "to": "release"}]
+    assert response.json()["step_count"] == 2
+    assert calls == []
+    assert runtime.store.events("missing-run") == []
+
+
+def test_design_validation_rejects_unknown_actions(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "runtime", Runtime(Store(str(tmp_path / "design-invalid.sqlite3"))))
+    response = TestClient(api.app).post(
+        "/design/validate",
+        json={
+            "workflow": {
+                "name": "invalid-design",
+                "version": "1",
+                "steps": [{"id": "step", "action": "not-registered"}],
+            }
+        },
+    )
+
+    assert response.status_code == 422
