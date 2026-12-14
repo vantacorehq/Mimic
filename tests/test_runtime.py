@@ -233,7 +233,19 @@ def test_interrupted_execution_can_be_resumed_without_replaying_completed_steps(
         ]
     )
     continue_execution = runtime._continue
-    runtime._continue = lambda _run_id: None
+
+    def interrupt_after_first(run_id):
+        calls.append("first")
+        runtime.store.set_step_status(
+            run_id,
+            "first-step",
+            "completed",
+            {"ok": True},
+            "step.completed",
+            "2026-12-15T00:00:00+00:00",
+        )
+
+    runtime._continue = interrupt_after_first
     interrupted = runtime.create_run(definition, "execute")
     runtime._continue = continue_execution
 
