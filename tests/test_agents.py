@@ -114,3 +114,21 @@ def test_inventory_agent_aggregates_duplicate_sku_lines(tmp_path):
     reservation = completed["steps"][1]["result"]["reservation"]
     assert reservation == [{"sku": "MOUSE", "quantity": 3}]
     assert inventory == {"MOUSE": 2}
+
+def test_order_agents_use_persistent_inventory_ledger(tmp_path):
+    path = str(tmp_path / "persistent-agents.sqlite3")
+    store = Store(path)
+    store.initialize_inventory({"KEYBOARD": 4, "MOUSE": 7})
+    runtime = Runtime(store)
+    register_order_agents(runtime, store)
+
+    paused = runtime.create_run(order_workflow(sample_order()), "execute")
+    completed = runtime.approve(paused["id"], "reserve", "warehouse-operator")
+
+    assert completed["status"] == "completed"
+    assert Store(path).inventory_snapshot() == {"KEYBOARD": 3, "MOUSE": 5}
+    assert completed["steps"][2]["result"]["pick_list"] == [
+        {"sku": "KEYBOARD", "quantity": 1},
+        {"sku": "MOUSE", "quantity": 2},
+    ]
+
