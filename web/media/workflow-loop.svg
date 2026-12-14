@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 190" role="img">
+<defs><linearGradient id="line" x1="0" x2="1"><stop stop-color="#74d9e8"/><stop offset="1" stop-color="#a99bff"/></linearGradient></defs>
+<rect width="1200" height="190" rx="18" fill="#101a2a" stroke="#2a3a54"/>
+<g font-family="Arial,sans-serif" fill="#eef4ff">
+<g transform="translate(70 43)"><rect width="220" height="104" rx="13" fill="#17253a" stroke="#46627d"/><text x="22" y="38" font-size="12" fill="#74d9e8">01 / DESIGN</text><text x="22" y="69" font-size="22" font-weight="bold">Define the work</text><text x="22" y="89" font-size="11" fill="#93a8c5">Steps · dependencies · policy</text></g>
+<path d="M305 95h80m-10-8 10 8-10 8" fill="none" stroke="url(#line)" stroke-width="3"/>
+<g transform="translate(400 43)"><rect width="220" height="104" rx="13" fill="#17253a" stroke="#46627d"/><text x="22" y="38" font-size="12" fill="#a99bff">02 / SIMULATE</text><text x="22" y="69" font-size="22" font-weight="bold">Inspect the plan</text><text x="22" y="89" font-size="11" fill="#93a8c5">No action handlers invoked</text></g>
+<path d="M635 95h80m-10-8 10 8-10 8" fill="none" stroke="url(#line)" stroke-width="3"/>
+<g transform="translate(730 43)"><rect width="220" height="104" rx="13" fill="#17253a" stroke="#80643d"/><text x="22" y="38" font-size="12" fill="#f3c477">03 / APPROVE</text><text x="22" y="69" font-size="22" font-weight="bold">Keep control</text><text x="22" y="89" font-size="11" fill="#93a8c5">Human gate before protected work</text></g>
+<path d="M965 95h80m-10-8 10 8-10 8" fill="none" stroke="url(#line)" stroke-width="3"/>
+<g transform="translate(1060 57)"><circle cx="42" cy="38" r="38" fill="#15352f" stroke="#3d9d7b"/><path d="m25 38 12 12 23-26" fill="none" stroke="#67e0b0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g>
+</g></svg>
