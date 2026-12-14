@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
 import threading
 import uuid
@@ -36,8 +37,12 @@ class Runtime:
         self.actions: dict[str, Action] = {}
 
     def register_action(self, name: str, handler: Action) -> None:
-        if not name or not callable(handler):
-            raise ValueError("action name and callable handler are required")
+        if (
+            not isinstance(name, str)
+            or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]{0,79}", name)
+            or not callable(handler)
+        ):
+            raise ValueError("action name must be a valid identifier and handler must be callable")
         with self._lock:
             if name in self.actions:
                 raise ValueError(f"action is already registered: {name}")
@@ -70,6 +75,12 @@ class Runtime:
         mode: str,
         idempotency_key: str | None = None,
     ) -> dict[str, Any]:
+        if mode not in {"simulate", "execute"}:
+            raise WorkflowError("mode must be 'simulate' or 'execute'")
+        if idempotency_key is not None and (
+            not idempotency_key.strip() or len(idempotency_key) > 200
+        ):
+            raise WorkflowError("idempotency key must contain 1 to 200 non-whitespace characters")
         with self._lock:
             order = execution_order(workflow)
             validate_result_references(workflow)
@@ -250,6 +261,8 @@ class Runtime:
         self.store.set_run_status(run_id, "completed", "run.completed", {}, timestamp())
 
     def approve(self, run_id: str, step_id: str, approved_by: str) -> dict[str, Any]:
+        if not isinstance(approved_by, str) or not approved_by.strip():
+            raise WorkflowError("approved_by must be a non-empty string")
         with self._lock:
             run = self.store.get_run(run_id)
             if run is None:
