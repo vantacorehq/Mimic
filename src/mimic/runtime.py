@@ -20,9 +20,9 @@ def timestamp() -> str:
 
 
 def canonical_digest(value: Any) -> str:
-    encoded = json.dumps(
-        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-    ).encode("utf-8")
+    encoded = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
+        "utf-8"
+    )
     return hashlib.sha256(encoded).hexdigest()
 
 
@@ -104,9 +104,7 @@ class Runtime:
                         "step.simulated",
                         timestamp(),
                     )
-                self.store.set_run_status(
-                    run_id, "simulated", "run.simulated", {}, timestamp()
-                )
+                self.store.set_run_status(run_id, "simulated", "run.simulated", {}, timestamp())
             else:
                 self._continue(run_id)
 
@@ -127,9 +125,7 @@ class Runtime:
             current = self.store.get_run(run_id)
             if current is None:
                 raise KeyError(run_id)
-            step_state = next(
-                step for step in current["steps"] if step["step_id"] == step_id
-            )
+            step_state = next(step for step in current["steps"] if step["step_id"] == step_id)
             if step_state["status"] == "completed":
                 continue
             if step_state["status"] not in {"pending", "awaiting_approval"}:
@@ -141,12 +137,19 @@ class Runtime:
             if step.requires_approval and not self.store.is_approved(run_id, step_id):
                 if step_state["status"] != "awaiting_approval":
                     self.store.set_step_status(
-                        run_id, step_id, "awaiting_approval", None,
-                        "step.awaiting_approval", timestamp()
+                        run_id,
+                        step_id,
+                        "awaiting_approval",
+                        None,
+                        "step.awaiting_approval",
+                        timestamp(),
                     )
                 self.store.set_run_status(
-                    run_id, "awaiting_approval", "run.awaiting_approval",
-                    {"step_id": step_id}, timestamp()
+                    run_id,
+                    "awaiting_approval",
+                    "run.awaiting_approval",
+                    {"step_id": step_id},
+                    timestamp(),
                 )
                 return
 
