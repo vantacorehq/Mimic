@@ -1,108 +1,155 @@
-# MIMIC
-
 <p align="center">
-  <img src="docs/media/mimic-mark.svg" width="112" alt="MIMIC mark">
+  <img src="docs/media/mimic-mark.svg" width="88" alt="MIMIC mark">
 </p>
 
 <h1 align="center">MIMIC</h1>
 <p align="center"><strong>Make work move. Keep every action accountable.</strong></p>
 <p align="center">
+  <a href="https://github.com/vantacorehq/Mimic/actions/workflows/ci.yml"><img src="https://github.com/vantacorehq/Mimic/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
+  <img src="https://img.shields.io/badge/Storage-SQLite-003B57?logo=sqlite&logoColor=white" alt="SQLite">
+  <img src="https://img.shields.io/badge/License-MIT-8A7BDA" alt="MIT license">
+</p>
+
+<p align="center">
   <img src="docs/media/workflow-loop.svg" width="100%" alt="MIMIC workflow lifecycle">
 </p>
 
-MIMIC is an operations platform for turning repeatable business procedures into controlled, observable workflows. Design a process, run it against sample data, approve consequential steps, and execute registered actions with a durable event history.
+MIMIC turns repeatable business procedures into controlled, observable workflows. Define the process, validate its dependency graph, simulate it without side effects, then execute registered specialist agents behind explicit approval gates. Every state transition is stored with its audit event.
 
 <p align="center">
-  <img src="docs/media/console-preview.gif" width="100%" alt="Animated MIMIC operations console preview">
+  <img src="docs/media/console-preview.gif" width="100%" alt="MIMIC operations workspace preview">
 </p>
 
-## Why MIMIC
+<p align="center">
+  <a href="docs/media/mimic-walkthrough.mp4">Watch the product walkthrough</a>
+  &nbsp;·&nbsp;
+  <a href="docs/architecture.md">Architecture</a>
+  &nbsp;·&nbsp;
+  <a href="docs/security.md">Security model</a>
+</p>
 
-Most automation tools make it easy to connect actions. MIMIC focuses on what happens **between** them:
+## Architecture at a glance
 
-- **Explicit workflow contracts** — typed inputs, dependencies, retry policy, and approval requirements.
-- **Dry-run simulation** — inspect the execution plan without invoking external actions.
-- **Controlled execution** — only explicitly registered action handlers can run.
-- **Human approvals** — pause before sensitive or irreversible steps.
-- **Durable history** — inspect run state and ordered events after a process finishes.
-- **Idempotent starts** — safely recognize repeated requests using caller-provided keys.
+```mermaid
+flowchart TB
+    UI["Operations workspace"] --> API["FastAPI"]
+    API --> CONTRACT["Workflow contract · Pydantic"]
+    CONTRACT --> GRAPH["Dependency graph validator"]
+    GRAPH --> MODE{"Execution mode"}
+    MODE -->|"DESIGN · validate"| PLAN["Deterministic execution plan"]
+    MODE -->|"SIMULATE · dry run"| SIM["Persist simulated steps"]
+    MODE -->|"EXECUTE · controlled"| GATE["Approval gate"]
+    GATE --> AGENTS["Registered specialist agents"]
+    AGENTS --> STORE[("SQLite state store")]
+    PLAN --> STORE
+    SIM --> STORE
+    STORE --> AUDIT["Ordered audit event stream"]
+    AUDIT --> API
+```
 
-## Product tour
+The runtime is intentionally small: a typed workflow contract, deterministic topological ordering, an opt-in action registry, persisted approvals, and transactional SQLite state/audit writes.
 
-| Workflow design | Simulation | Controlled execution |
+## Three operating modes
+
+| Mode | What happens | Side effects |
 |---|---|---|
-| ![Design](docs/media/design.svg) | ![Simulation](docs/media/simulation.svg) | ![Execution](docs/media/execution.svg) |
+| **DESIGN** | Validate the workflow contract, dependencies, action names, and execution order. | None |
+| **SIMULATE** | Record the ordered plan and each step as simulated. Action handlers are never called. | None |
+| **EXECUTE** | Run registered agents in dependency order; pause at approval gates; resume after approval. | Only the explicitly registered local handlers |
 
-[Watch the short product walkthrough](docs/media/mimic-walkthrough.mp4).
+## A real order run
 
-## Quick start
+The repository includes a runnable order-intake scenario with three deterministic specialist agents. They are real Python handlers, not generated output or mocked service responses.
 
-Requires Python 3.11+.
+| Agent | Responsibility | Verified behavior |
+|---|---|---|
+| **Order intake** | Validate customer, order ID, SKUs, and positive quantities. | Rejects malformed orders. |
+| **Inventory** | Check all requested stock before changing inventory. | Reserves stock only after approval; no partial reservation on shortage. |
+| **Fulfillment** | Build a stable pick manifest from the accepted order. | Emits a deterministic local manifest; does not call a carrier. |
+
+The sample order `VC-2048` contains one keyboard and two mice. The executable integration test verifies this complete lifecycle:
+
+```text
+run.created
+step.completed          intake
+step.awaiting_approval  reserve
+run.awaiting_approval
+step.approved           warehouse-operator
+step.completed          reserve
+step.completed          fulfillment
+run.completed
+```
+
+After approval, the test verifies the actual inventory mutation:
+
+```json
+{
+  "remaining_inventory": {
+    "KEYBOARD": 3,
+    "MOUSE": 5
+  },
+  "manifest_id": "manifest-VC-2048",
+  "status": "ready_for_pick"
+}
+```
+
+It also verifies that simulation leaves inventory unchanged, duplicate SKU lines are aggregated, and an inventory shortage fails without a partial reservation.
+
+Run the same scenario locally:
+
+```bash
+python -m pip install -e ".[dev]"
+python examples/order_intake.py
+```
+
+The script prints the approval pause, resumed run, complete audit trail, and remaining inventory.
+
+## Run the workspace
+
+Requires Python 3.11 or newer.
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-# Windows: .venv\Scripts\activate
+# Windows: .venv\\Scripts\\activate
 python -m pip install -e ".[dev]"
 pytest
 mimic serve
 ```
 
-Open http://127.0.0.1:8000/docs for the API.
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000) for the operations workspace or [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) for the interactive API.
 
-## Example workflow
+## API surface
 
-```json
-{
-  "name": "order-intake",
-  "version": "1",
-  "steps": [
-    {
-      "id": "record",
-      "action": "echo",
-      "input": {"message": "Order received"}
-    },
-    {
-      "id": "review",
-      "action": "manual_task",
-      "depends_on": ["record"],
-      "requires_approval": true,
-      "input": {"description": "Review the order"}
-    }
-  ]
-}
-```
+| Endpoint | Purpose |
+|---|---|
+| `GET /health` | Service health. |
+| `POST /runs` | Create a simulation or execution run. Supports `Idempotency-Key`. |
+| `GET /runs/{run_id}` | Read workflow and step state. |
+| `POST /runs/{run_id}/approve` | Record an approval and resume an execution. |
+| `GET /runs/{run_id}/events` | Read the ordered audit trail. |
 
-Create a simulation:
+## Engineering guarantees
 
-```bash
-curl -X POST http://127.0.0.1:8000/runs \
-  -H 'content-type: application/json' \
-  -d '{"mode":"simulate","workflow":{...}}'
-```
+- Workflow models reject undeclared fields and malformed step identifiers.
+- Dependency validation rejects unknown references, self-edges, duplicate IDs, and cycles.
+- Execution order is deterministic.
+- Simulation never invokes registered handlers.
+- Execution invokes only explicitly registered action names.
+- Approval records survive process restarts and are included in the audit trail.
+- Run creation supports idempotency keys and rejects key reuse with a different workflow.
+- State changes and their corresponding audit events are committed in the same SQLite transaction.
+- Handler failures are recorded as failed steps and failed runs.
+- The CI matrix runs Ruff, pytest, and wheel-content checks on Python 3.11, 3.12, and 3.13.
 
-Use `"mode":"execute"` to run registered handlers. An approval-required step pauses the run until an operator approves it through `POST /runs/{run_id}/approve`.
+## Extension model
 
-## Runtime contract
+Applications register callable handlers with `Runtime.register_action`. The included agents are deterministic local business workers; MIMIC does not claim to ship an LLM or autonomous third-party integrations. External integrations must be explicitly implemented by the host application with their own authentication, timeouts, network policy, and side-effect idempotency.
 
-1. Validate the workflow and dependency graph before creating a run.
-2. Resolve the complete execution order deterministically.
-3. In simulation mode, produce a plan without calling handlers.
-4. In execution mode, invoke only registered actions.
-5. Pause at approval gates; resume only after an explicit approval.
-6. Persist state transitions and audit events together.
+## Security boundary
 
-The initial release includes safe local actions (`echo`, `manual_task`). It does not connect to third-party accounts or perform external business actions by default. Integrations are added by registering an action handler in the host application.
-
-## API
-
-- `GET /health` — service health.
-- `POST /runs` — create a simulated or executable run.
-- `GET /runs/{run_id}` — inspect workflow and step state.
-- `POST /runs/{run_id}/approve` — approve a paused step.
-- `GET /runs/{run_id}/events` — read the ordered audit trail.
-
-Interactive API documentation is available at `/docs`.
+The initial service has no user authentication or multi-tenant authorization. It binds to loopback by default and is intended for local development or a trusted environment behind an authentication gateway. Do not expose it publicly as-is. See the [security model](docs/security.md).
 
 ## Development
 
@@ -112,8 +159,4 @@ ruff format --check .
 pytest
 ```
 
-See [Architecture](docs/architecture.md), [Security model](docs/security.md), and [Contributing](CONTRIBUTING.md).
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+MIT licensed. See [LICENSE](LICENSE).
