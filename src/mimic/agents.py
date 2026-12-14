@@ -6,6 +6,7 @@ from typing import Any
 
 from mimic.models import WorkflowDefinition
 from mimic.runtime import Runtime
+from mimic.store import Store
 
 
 class OrderIntakeAgent:
@@ -46,10 +47,11 @@ class OrderIntakeAgent:
 class InventoryAgent:
     """Reserve local inventory atomically after checking every requested SKU."""
 
-    def __init__(self, inventory: MutableMapping[str, int]) -> None:
+    def __init__(self, inventory: MutableMapping[str, int] | Store) -> None:
         self.inventory = inventory
         self._lock = RLock()
-        self._validate_inventory()
+        if not isinstance(inventory, Store):
+            self._validate_inventory()
 
     def _validate_inventory(self) -> None:
         for sku, quantity in self.inventory.items():
@@ -67,20 +69,23 @@ class InventoryAgent:
             sku = item["sku"]
             requested[sku] = requested.get(sku, 0) + item["quantity"]
 
-        with self._lock:
-            self._validate_inventory()
-            shortages = {
-                sku: {"requested": quantity, "available": self.inventory.get(sku, 0)}
-                for sku, quantity in requested.items()
-                if self.inventory.get(sku, 0) < quantity
-            }
-            if shortages:
-                raise ValueError(f"insufficient inventory: {shortages}")
+        if isinstance(self.inventory, Store):
+            remaining = self.inventory.reserve_inventory(requested)
+        else:
+            with self._lock:
+                self._validate_inventory()
+                shortages = {
+                    sku: {"requested": quantity, "available": self.inventory.get(sku, 0)}
+                    for sku, quantity in requested.items()
+                    if self.inventory.get(sku, 0) < quantity
+                }
+                if shortages:
+                    raise ValueError(f"insufficient inventory: {shortages}")
 
-            for sku, quantity in requested.items():
-                self.inventory[sku] -= quantity
+                for sku, quantity in requested.items():
+                    self.inventory[sku] -= quantity
 
-            remaining = {sku: self.inventory[sku] for sku in sorted(requested)}
+                remaining = {sku: self.inventory[sku] for sku in sorted(requested)}
 
         return {
             "order_id": order["order_id"],
@@ -138,7 +143,9 @@ def order_workflow(order: dict[str, Any]) -> WorkflowDefinition:
     )
 
 
-def register_order_agents(runtime: Runtime, inventory: MutableMapping[str, int]) -> None:
+def register_order_agents(
+    runtime: Runtime, inventory: MutableMapping[str, int] | Store
+) -> None:
     """Register deterministic, local business agents on a runtime instance."""
     runtime.register_action("order_intake", OrderIntakeAgent())
     runtime.register_action("inventory_reservation", InventoryAgent(inventory))
