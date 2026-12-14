@@ -8,7 +8,9 @@ from mimic.store import Store
 
 @pytest.fixture
 def runtime(tmp_path):
-    return Runtime(Store(str(tmp_path / "mimic.sqlite3")))
+    instance = Runtime(Store(str(tmp_path / "mimic.sqlite3")))
+    instance.register_action("echo", lambda payload: {"echo": payload})
+    return instance
 
 
 def workflow(steps):
@@ -56,7 +58,7 @@ def test_simulated_run_cannot_be_approved(runtime):
             [
                 {
                     "id": "approval",
-                    "action": "manual_task",
+                    "action": "echo",
                     "requires_approval": True,
                 }
             ]
@@ -139,7 +141,7 @@ def test_persisted_approval_can_resume_after_interruption(runtime):
         [
             {
                 "id": "confirm",
-                "action": "manual_task",
+                "action": "echo",
                 "requires_approval": True,
                 "input": {"task": "confirm"},
             }
