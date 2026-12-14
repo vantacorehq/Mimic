@@ -1,3 +1,6 @@
+import hashlib
+import json
+
 import pytest
 
 from mimic.graph import WorkflowError
@@ -124,6 +127,10 @@ def test_audit_events_are_monotonic(runtime):
         "step.completed",
         "run.completed",
     ]
+    completed_event = events[1]
+    result = runtime.store.get_run(result["id"])["steps"][0]["result"]
+    encoded = json.dumps(result, sort_keys=True, allow_nan=False).encode("utf-8")
+    assert completed_event["payload"]["result_sha256"] == hashlib.sha256(encoded).hexdigest()
 
 
 def test_action_must_return_json_compatible_object(runtime):
@@ -151,6 +158,7 @@ def test_persisted_approval_can_resume_after_interruption(runtime):
     runtime.store.approve(paused["id"], "confirm", "operator", "2026-01-01T00:00:00+00:00")
     resumed = runtime.approve(paused["id"], "confirm", "operator")
     assert resumed["status"] == "completed"
+
 
 def test_downstream_action_receives_completed_dependency_result(runtime):
     received = []
