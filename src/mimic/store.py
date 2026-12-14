@@ -150,14 +150,14 @@ class Store:
             else:
                 rows = db.execute(
                     "SELECT sku, quantity FROM inventory WHERE sku IN "
-                    + "(" + ",".join("?" for _ in skus) + ") ORDER BY sku",
+                    + "("
+                    + ",".join("?" for _ in skus)
+                    + ") ORDER BY sku",
                     skus,
                 ).fetchall()
             return {row["sku"]: row["quantity"] for row in rows}
 
-    def reserve_inventory(
-        self, requested: dict[str, int], reservation_key: str
-    ) -> dict[str, int]:
+    def reserve_inventory(self, requested: dict[str, int], reservation_key: str) -> dict[str, int]:
         if not isinstance(reservation_key, str) or not reservation_key.strip():
             raise ValueError("reservation key must be a non-empty string")
         if not requested:
@@ -185,7 +185,9 @@ class Store:
                 return remaining
             rows = db.execute(
                 "SELECT sku, quantity FROM inventory WHERE sku IN "
-                + "(" + ",".join("?" for _ in requested) + ")",
+                + "("
+                + ",".join("?" for _ in requested)
+                + ")",
                 list(requested),
             ).fetchall()
             available = {row["sku"]: row["quantity"] for row in rows}
@@ -207,7 +209,9 @@ class Store:
                 row["sku"]: row["quantity"]
                 for row in db.execute(
                     "SELECT sku, quantity FROM inventory WHERE sku IN "
-                    + "(" + ",".join("?" for _ in requested) + ") ORDER BY sku",
+                    + "("
+                    + ",".join("?" for _ in requested)
+                    + ") ORDER BY sku",
                     list(requested),
                 ).fetchall()
             }
