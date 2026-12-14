@@ -1,4 +1,6 @@
 const workflowInput = document.querySelector("#workflow");
+const designButton = document.querySelector("#design");
+const designResult = document.querySelector("#design-result");
 const simulateButton = document.querySelector("#simulate");
 const executeButton = document.querySelector("#execute");
 const approveButton = document.querySelector("#approve");
@@ -21,6 +23,7 @@ function toast(message) {
 }
 
 function setBusy(busy) {
+  designButton.disabled = busy;
   simulateButton.disabled = busy;
   executeButton.disabled = busy;
   approveButton.disabled = busy;
@@ -127,6 +130,35 @@ async function startRun(mode) {
   }
 }
 
+async function validateDesign() {
+  let workflow;
+  try {
+    workflow = JSON.parse(workflowInput.value);
+  } catch (error) {
+    toast("Workflow JSON is invalid: " + error.message);
+    return;
+  }
+  setBusy(true);
+  try {
+    const response = await fetch("/design/validate", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(workflow),
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.detail || "Design validation failed.");
+    designResult.textContent =
+      "DESIGN VALID · " + payload.step_count + " STEPS · " + payload.execution_order.join(" → ");
+    toast("Design valid. No run was created and no agent was invoked.");
+  } catch (error) {
+    designResult.textContent = "DESIGN INVALID · " + error.message;
+    toast(error.message);
+  } finally {
+    setBusy(false);
+  }
+}
+
+designButton.addEventListener("click", validateDesign);
 simulateButton.addEventListener("click", () => startRun("simulate"));
 executeButton.addEventListener("click", () => startRun("execute"));
 approveButton.addEventListener("click", async () => {
