@@ -22,7 +22,8 @@ flowchart LR
 5. Execution invokes only registered handlers in deterministic topological order. Downstream inputs can use `{"$ref":"step_id.path.to.value"}` to consume a completed dependency's JSON result.
 6. DESIGN rejects references to unknown steps or steps outside the consumer's transitive dependency set; EXECUTE rejects missing result paths before invoking the consuming handler.
 7. Approval gates persist a pause and resume only after explicit approval.
-8. State changes and their corresponding audit events are written in the same SQLite transaction.
+8. Interrupted runs can be resumed from persisted state; completed steps are skipped.
+9. State changes and their corresponding audit events are written in the same SQLite transaction.
 9. Inventory reservations use a separate SQLite write transaction that checks every requested SKU before decrementing any balance; stock persists across service restarts.
 10. Step audit events include a SHA-256 digest of the serialized result.
 
