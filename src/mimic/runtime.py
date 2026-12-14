@@ -184,9 +184,7 @@ class Runtime:
                         else:
                             raise WorkflowError(f"result reference {reference!r} does not exist")
                 return resolved
-            return {
-                key: Runtime._resolve_references(item, results) for key, item in value.items()
-            }
+            return {key: Runtime._resolve_references(item, results) for key, item in value.items()}
         if isinstance(value, list):
             return [Runtime._resolve_references(item, results) for item in value]
         return value
