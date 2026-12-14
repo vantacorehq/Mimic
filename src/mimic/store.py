@@ -14,9 +14,7 @@ class Store:
         self.path = path
         self._memory = path == ":memory:"
         self._database = (
-            f"file:mimic-{uuid.uuid4().hex}?mode=memory&cache=shared"
-            if self._memory
-            else path
+            f"file:mimic-{uuid.uuid4().hex}?mode=memory&cache=shared" if self._memory else path
         )
         self._keeper = (
             sqlite3.connect(self._database, uri=True, check_same_thread=False)
@@ -28,9 +26,7 @@ class Store:
         self._initialize()
 
     def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(
-            self._database, timeout=15, uri=self._memory
-        )
+        connection = sqlite3.connect(self._database, timeout=15, uri=self._memory)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute("PRAGMA busy_timeout = 15000")
@@ -129,8 +125,7 @@ class Store:
             if row is None:
                 return None
             steps = db.execute(
-                "SELECT step_id, status, result_json FROM steps "
-                "WHERE run_id = ? ORDER BY ordinal",
+                "SELECT step_id, status, result_json FROM steps WHERE run_id = ? ORDER BY ordinal",
                 (run_id,),
             ).fetchall()
             return {
@@ -178,8 +173,7 @@ class Store:
     ) -> None:
         with self._connect() as db, db:
             cursor = db.execute(
-                "UPDATE steps SET status = ?, result_json = ? "
-                "WHERE run_id = ? AND step_id = ?",
+                "UPDATE steps SET status = ?, result_json = ? WHERE run_id = ? AND step_id = ?",
                 (
                     status,
                     json.dumps(result, sort_keys=True, allow_nan=False)
@@ -201,16 +195,18 @@ class Store:
                 (run_id, step_id, approved_by, at),
             )
             self._event(
-                db, run_id, "step.approved",
-                {"step_id": step_id, "approved_by": approved_by}, at
+                db, run_id, "step.approved", {"step_id": step_id, "approved_by": approved_by}, at
             )
 
     def is_approved(self, run_id: str, step_id: str) -> bool:
         with self._connect() as db:
-            return db.execute(
-                "SELECT 1 FROM approvals WHERE run_id = ? AND step_id = ?",
-                (run_id, step_id),
-            ).fetchone() is not None
+            return (
+                db.execute(
+                    "SELECT 1 FROM approvals WHERE run_id = ? AND step_id = ?",
+                    (run_id, step_id),
+                ).fetchone()
+                is not None
+            )
 
     def events(self, run_id: str) -> list[dict[str, Any]]:
         with self._connect() as db:
