@@ -65,6 +65,10 @@ class Store:
                     PRIMARY KEY (run_id, step_id),
                     FOREIGN KEY (run_id, step_id) REFERENCES steps(run_id, step_id)
                 );
+                CREATE TABLE IF NOT EXISTS inventory (
+                    sku TEXT PRIMARY KEY,
+                    quantity INTEGER NOT NULL CHECK (quantity >= 0)
+                );
                 CREATE TABLE IF NOT EXISTS events (
                     sequence INTEGER PRIMARY KEY AUTOINCREMENT,
                     run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
@@ -119,6 +123,65 @@ class Store:
                     ],
                 )
                 self._event(db, run["id"], "run.created", {"mode": run["mode"]}, run["created_at"])
+
+    def initialize_inventory(self, initial: dict[str, int]) -> None:
+        for sku, quantity in initial.items():
+            if not isinstance(sku, str) or not sku.strip():
+                raise ValueError("inventory SKU keys must be non-empty strings")
+            if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 0:
+                raise ValueError(f"inventory quantity for {sku!r} must be a non-negative integer")
+        with self._connect() as db, db:
+            db.executemany(
+                "INSERT OR IGNORE INTO inventory(sku, quantity) VALUES (?, ?)",
+                sorted(initial.items()),
+            )
+
+    def inventory_snapshot(self, skus: list[str] | None = None) -> dict[str, int]:
+        with self._connect() as db:
+            if skus is None:
+                rows = db.execute("SELECT sku, quantity FROM inventory ORDER BY sku").fetchall()
+            else:
+                rows = db.execute(
+                    "SELECT sku, quantity FROM inventory WHERE sku IN "
+                    + "(" + ",".join("?" for _ in skus) + ") ORDER BY sku",
+                    skus,
+                ).fetchall()
+            return {row["sku"]: row["quantity"] for row in rows}
+
+    def reserve_inventory(self, requested: dict[str, int]) -> dict[str, int]:
+        if not requested:
+            raise ValueError("inventory reservation must contain at least one SKU")
+        for sku, quantity in requested.items():
+            if not isinstance(sku, str) or not sku.strip():
+                raise ValueError("inventory SKU keys must be non-empty strings")
+            if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity <= 0:
+                raise ValueError(f"reservation quantity for {sku!r} must be a positive integer")
+
+        db = self._connect()
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            available = self.inventory_snapshot(list(requested))
+            shortages = {
+                sku: {"requested": quantity, "available": available.get(sku, 0)}
+                for sku, quantity in requested.items()
+                if available.get(sku, 0) < quantity
+            }
+            if shortages:
+                raise ValueError(f"insufficient inventory: {shortages}")
+            for sku, quantity in requested.items():
+                cursor = db.execute(
+                    "UPDATE inventory SET quantity = quantity - ? WHERE sku = ?",
+                    (quantity, sku),
+                )
+                if cursor.rowcount != 1:
+                    raise RuntimeError(f"inventory row disappeared during reservation: {sku}")
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+        return self.inventory_snapshot(list(requested))
 
     def get_run(self, run_id: str) -> dict[str, Any] | None:
         with self._connect() as db:
