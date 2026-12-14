@@ -69,6 +69,12 @@ class Store:
                     sku TEXT PRIMARY KEY,
                     quantity INTEGER NOT NULL CHECK (quantity >= 0)
                 );
+                CREATE TABLE IF NOT EXISTS inventory_reservations (
+                    reservation_key TEXT PRIMARY KEY,
+                    request_json TEXT NOT NULL,
+                    remaining_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS events (
                     sequence INTEGER PRIMARY KEY AUTOINCREMENT,
                     run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
@@ -148,7 +154,11 @@ class Store:
                 ).fetchall()
             return {row["sku"]: row["quantity"] for row in rows}
 
-    def reserve_inventory(self, requested: dict[str, int]) -> dict[str, int]:
+    def reserve_inventory(
+        self, requested: dict[str, int], reservation_key: str
+    ) -> dict[str, int]:
+        if not isinstance(reservation_key, str) or not reservation_key.strip():
+            raise ValueError("reservation key must be a non-empty string")
         if not requested:
             raise ValueError("inventory reservation must contain at least one SKU")
         for sku, quantity in requested.items():
@@ -157,9 +167,21 @@ class Store:
             if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity <= 0:
                 raise ValueError(f"reservation quantity for {sku!r} must be a positive integer")
 
+        request_json = json.dumps(requested, sort_keys=True, separators=(",", ":"))
         db = self._connect()
         try:
             db.execute("BEGIN IMMEDIATE")
+            existing = db.execute(
+                "SELECT request_json, remaining_json FROM inventory_reservations "
+                "WHERE reservation_key = ?",
+                (reservation_key,),
+            ).fetchone()
+            if existing is not None:
+                if existing["request_json"] != request_json:
+                    raise ValueError("reservation key was already used for a different request")
+                remaining = json.loads(existing["remaining_json"])
+                db.commit()
+                return remaining
             rows = db.execute(
                 "SELECT sku, quantity FROM inventory WHERE sku IN "
                 + "(" + ",".join("?" for _ in requested) + ")",
@@ -180,13 +202,32 @@ class Store:
                 )
                 if cursor.rowcount != 1:
                     raise RuntimeError(f"inventory row disappeared during reservation: {sku}")
+            remaining = {
+                row["sku"]: row["quantity"]
+                for row in db.execute(
+                    "SELECT sku, quantity FROM inventory WHERE sku IN "
+                    + "(" + ",".join("?" for _ in requested) + ") ORDER BY sku",
+                    list(requested),
+                ).fetchall()
+            }
+            db.execute(
+                "INSERT INTO inventory_reservations "
+                "(reservation_key, request_json, remaining_json, created_at) "
+                "VALUES (?, ?, ?, ?)",
+                (
+                    reservation_key,
+                    request_json,
+                    json.dumps(remaining, sort_keys=True),
+                    datetime.now(UTC).isoformat(),
+                ),
+            )
             db.commit()
         except Exception:
             db.rollback()
             raise
         finally:
             db.close()
-        return self.inventory_snapshot(list(requested))
+        return remaining
 
     def get_run(self, run_id: str) -> dict[str, Any] | None:
         with self._connect() as db:
