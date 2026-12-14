@@ -162,7 +162,9 @@ def test_persisted_approval_can_resume_after_interruption(runtime):
 
 def test_downstream_action_receives_completed_dependency_result(runtime):
     received = []
-    runtime.register_action("consume", lambda payload: received.append(payload) or {"accepted": True})
+    runtime.register_action(
+        "consume", lambda payload: received.append(payload) or {"accepted": True}
+    )
     result = runtime.create_run(
         workflow(
             [
