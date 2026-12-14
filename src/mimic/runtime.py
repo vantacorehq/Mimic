@@ -262,6 +262,20 @@ class Runtime:
 
         self.store.set_run_status(run_id, "completed", "run.completed", {}, timestamp())
 
+    def resume(self, run_id: str) -> dict[str, Any]:
+        """Resume an interrupted execution run without replaying completed steps."""
+        with self._lock:
+            run = self.store.get_run(run_id)
+            if run is None:
+                raise KeyError(run_id)
+            if run["mode"] != "execute" or run["status"] != "running":
+                raise WorkflowError("only interrupted running executions can be resumed")
+            self._continue(run_id)
+            result = self.store.get_run(run_id)
+            if result is None:
+                raise RuntimeError("resumed run could not be read")
+            return result
+
     def approve(self, run_id: str, step_id: str, approved_by: str) -> dict[str, Any]:
         if not isinstance(approved_by, str) or not approved_by.strip():
             raise WorkflowError("approved_by must be a non-empty string")
