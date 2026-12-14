@@ -9,7 +9,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
-from mimic.graph import WorkflowError, execution_order
+from mimic.graph import WorkflowError, execution_order, validate_result_references
 from mimic.models import WorkflowDefinition
 from mimic.store import Store
 
@@ -50,6 +50,7 @@ class Runtime:
         """Validate a workflow and return its deterministic plan without creating a run."""
         with self._lock:
             order = execution_order(workflow)
+            validate_result_references(workflow)
             unknown = sorted({step.action for step in workflow.steps} - self.actions.keys())
             if unknown:
                 raise WorkflowError(f"unregistered action(s): {', '.join(unknown)}")
@@ -74,6 +75,7 @@ class Runtime:
     ) -> dict[str, Any]:
         with self._lock:
             order = execution_order(workflow)
+            validate_result_references(workflow)
             workflow_data = workflow.model_dump(mode="json")
             try:
                 json.dumps(workflow_data, allow_nan=False)
@@ -149,6 +151,36 @@ class Runtime:
                 raise RuntimeError("created run could not be read")
             return result
 
+    @staticmethod
+    def _resolve_references(value: Any, results: dict[str, dict[str, Any]]) -> Any:
+        if isinstance(value, dict):
+            if "$ref" in value:
+                if len(value) != 1 or not isinstance(value["$ref"], str):
+                    raise WorkflowError("malformed result reference")
+                reference = value["$ref"]
+                source, separator, path = reference.partition(".")
+                if source not in results:
+                    raise WorkflowError(f"result for dependency {source!r} is unavailable")
+                resolved: Any = results[source]
+                if separator:
+                    for part in path.split("."):
+                        if isinstance(resolved, dict) and part in resolved:
+                            resolved = resolved[part]
+                        elif isinstance(resolved, list) and part.isdecimal():
+                            index = int(part)
+                            if index >= len(resolved):
+                                raise WorkflowError(f"result reference {reference!r} is out of range")
+                            resolved = resolved[index]
+                        else:
+                            raise WorkflowError(f"result reference {reference!r} does not exist")
+                return resolved
+            return {
+                key: Runtime._resolve_references(item, results) for key, item in value.items()
+            }
+        if isinstance(value, list):
+            return [Runtime._resolve_references(item, results) for item in value]
+        return value
+
     def _continue(self, run_id: str) -> None:
         run = self.store.get_run(run_id)
         if run is None:
@@ -190,7 +222,13 @@ class Runtime:
                 return
 
             try:
-                output = self.actions[step.action](dict(step.input))
+                completed_results = {
+                    item["step_id"]: item["result"]
+                    for item in current["steps"]
+                    if item["status"] == "completed" and item["result"] is not None
+                }
+                action_input = self._resolve_references(step.input, completed_results)
+                output = self.actions[step.action](action_input)
                 if not isinstance(output, dict):
                     raise TypeError("action handlers must return a dictionary")
                 json.dumps(output, allow_nan=False)
