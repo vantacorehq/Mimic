@@ -160,7 +160,12 @@ class Store:
         db = self._connect()
         try:
             db.execute("BEGIN IMMEDIATE")
-            available = self.inventory_snapshot(list(requested))
+            rows = db.execute(
+                "SELECT sku, quantity FROM inventory WHERE sku IN "
+                + "(" + ",".join("?" for _ in requested) + ")",
+                list(requested),
+            ).fetchall()
+            available = {row["sku"]: row["quantity"] for row in rows}
             shortages = {
                 sku: {"requested": quantity, "available": available.get(sku, 0)}
                 for sku, quantity in requested.items()
