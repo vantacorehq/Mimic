@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import heapq
 from collections import defaultdict
+from typing import Any
 
 from mimic.models import WorkflowDefinition
 
@@ -42,3 +43,47 @@ def execution_order(workflow: WorkflowDefinition) -> list[str]:
     if len(ordered) != len(steps):
         raise WorkflowError("workflow contains a dependency cycle")
     return ordered
+
+
+def _references(value: Any) -> list[tuple[str, str]]:
+    found: list[tuple[str, str]] = []
+    if isinstance(value, dict):
+        if "$ref" in value:
+            if len(value) != 1 or not isinstance(value["$ref"], str):
+                raise WorkflowError("a result reference must be an object containing only a string $ref")
+            reference = value["$ref"]
+            source, separator, path = reference.partition(".")
+            if not source or (separator and (not path or any(not part for part in path.split(".")))):
+                raise WorkflowError(f"invalid result reference: {reference!r}")
+            found.append((source, path if separator else ""))
+        else:
+            for item in value.values():
+                found.extend(_references(item))
+    elif isinstance(value, list):
+        for item in value:
+            found.extend(_references(item))
+    return found
+
+
+def validate_result_references(workflow: WorkflowDefinition) -> None:
+    """Require every $ref to target a transitive dependency of the consuming step."""
+    steps = {step.id: step for step in workflow.steps}
+    order = execution_order(workflow)
+    ancestors: dict[str, set[str]] = {}
+
+    for step_id in order:
+        step = steps[step_id]
+        allowed = set(step.depends_on)
+        for dependency in step.depends_on:
+            allowed.update(ancestors[dependency])
+        ancestors[step_id] = allowed
+
+        for source, _path in _references(step.input):
+            if source not in steps:
+                raise WorkflowError(
+                    f"step {step_id!r} references unknown result source {source!r}"
+                )
+            if source not in allowed:
+                raise WorkflowError(
+                    f"step {step_id!r} references {source!r} without depending on it"
+                )
