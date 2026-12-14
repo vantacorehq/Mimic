@@ -1,0 +1,211 @@
+from __future__ import annotations
+
+import json
+import sqlite3
+from pathlib import Path
+from typing import Any
+
+
+class Store:
+    """SQLite persistence for run state and append-only audit events."""
+
+    def __init__(self, path: str = "mimic.db") -> None:
+        self.path = path
+        if path != ":memory:":
+            Path(path).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
+        self._initialize()
+
+    def _connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(self.path, timeout=15)
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute("PRAGMA busy_timeout = 15000")
+        if self.path != ":memory:":
+            connection.execute("PRAGMA journal_mode = WAL")
+        return connection
+
+    def _initialize(self) -> None:
+        with self._connect() as db:
+            db.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS runs (
+                    id TEXT PRIMARY KEY,
+                    workflow_name TEXT NOT NULL,
+                    mode TEXT NOT NULL CHECK (mode IN ('simulate', 'execute')),
+                    status TEXT NOT NULL,
+                    workflow_json TEXT NOT NULL,
+                    idempotency_key TEXT UNIQUE,
+                    workflow_digest TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS steps (
+                    run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+                    step_id TEXT NOT NULL,
+                    ordinal INTEGER NOT NULL,
+                    status TEXT NOT NULL,
+                    result_json TEXT,
+                    PRIMARY KEY (run_id, step_id)
+                );
+                CREATE TABLE IF NOT EXISTS approvals (
+                    run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+                    step_id TEXT NOT NULL,
+                    approved_by TEXT NOT NULL,
+                    approved_at TEXT NOT NULL,
+                    PRIMARY KEY (run_id, step_id),
+                    FOREIGN KEY (run_id, step_id) REFERENCES steps(run_id, step_id)
+                );
+                CREATE TABLE IF NOT EXISTS events (
+                    sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                    run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+                    event_type TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS events_by_run ON events(run_id, sequence);
+                """
+            )
+
+    @staticmethod
+    def _event(
+        db: sqlite3.Connection,
+        run_id: str,
+        event_type: str,
+        payload: dict[str, Any],
+        created_at: str,
+    ) -> None:
+        db.execute(
+            "INSERT INTO events(run_id, event_type, payload_json, created_at) VALUES (?, ?, ?, ?)",
+            (run_id, event_type, json.dumps(payload, sort_keys=True), created_at),
+        )
+
+    def create_run(self, run: dict[str, Any]) -> None:
+        with self._connect() as db:
+            with db:
+                db.execute(
+                    """INSERT INTO runs
+                    (id, workflow_name, mode, status, workflow_json, idempotency_key,
+                     workflow_digest, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        run["id"],
+                        run["workflow_name"],
+                        run["mode"],
+                        run["status"],
+                        json.dumps(run["workflow"], sort_keys=True),
+                        run["idempotency_key"],
+                        run["workflow_digest"],
+                        run["created_at"],
+                    ),
+                )
+                db.executemany(
+                    "INSERT INTO steps(run_id, step_id, ordinal, status) VALUES (?, ?, ?, 'pending')",
+                    [
+                        (run["id"], step_id, ordinal)
+                        for ordinal, step_id in enumerate(run["step_ids"])
+                    ],
+                )
+                self._event(db, run["id"], "run.created", {"mode": run["mode"]}, run["created_at"])
+
+    def get_run(self, run_id: str) -> dict[str, Any] | None:
+        with self._connect() as db:
+            row = db.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+            if row is None:
+                return None
+            steps = db.execute(
+                "SELECT step_id, status, result_json FROM steps "
+                "WHERE run_id = ? ORDER BY ordinal",
+                (run_id,),
+            ).fetchall()
+            return {
+                "id": row["id"],
+                "workflow_name": row["workflow_name"],
+                "mode": row["mode"],
+                "status": row["status"],
+                "workflow": json.loads(row["workflow_json"]),
+                "steps": [
+                    {
+                        "step_id": step["step_id"],
+                        "status": step["status"],
+                        "result": json.loads(step["result_json"])
+                        if step["result_json"] is not None
+                        else None,
+                    }
+                    for step in steps
+                ],
+            }
+
+    def find_idempotent(self, key: str) -> dict[str, str] | None:
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT id, workflow_digest FROM runs WHERE idempotency_key = ?", (key,)
+            ).fetchone()
+            return dict(row) if row else None
+
+    def set_run_status(
+        self, run_id: str, status: str, event: str, payload: dict[str, Any], at: str
+    ) -> None:
+        with self._connect() as db, db:
+            cursor = db.execute("UPDATE runs SET status = ? WHERE id = ?", (status, run_id))
+            if cursor.rowcount != 1:
+                raise KeyError(run_id)
+            self._event(db, run_id, event, payload, at)
+
+    def set_step_status(
+        self,
+        run_id: str,
+        step_id: str,
+        status: str,
+        result: dict[str, Any] | None,
+        event: str,
+        at: str,
+    ) -> None:
+        with self._connect() as db, db:
+            cursor = db.execute(
+                "UPDATE steps SET status = ?, result_json = ? "
+                "WHERE run_id = ? AND step_id = ?",
+                (
+                    status,
+                    json.dumps(result, sort_keys=True) if result is not None else None,
+                    run_id,
+                    step_id,
+                ),
+            )
+            if cursor.rowcount != 1:
+                raise KeyError(f"{run_id}/{step_id}")
+            self._event(db, run_id, event, {"step_id": step_id, "status": status}, at)
+
+    def approve(self, run_id: str, step_id: str, approved_by: str, at: str) -> None:
+        with self._connect() as db, db:
+            db.execute(
+                "INSERT INTO approvals(run_id, step_id, approved_by, approved_at) "
+                "VALUES (?, ?, ?, ?)",
+                (run_id, step_id, approved_by, at),
+            )
+            self._event(
+                db, run_id, "step.approved",
+                {"step_id": step_id, "approved_by": approved_by}, at
+            )
+
+    def is_approved(self, run_id: str, step_id: str) -> bool:
+        with self._connect() as db:
+            return db.execute(
+                "SELECT 1 FROM approvals WHERE run_id = ? AND step_id = ?",
+                (run_id, step_id),
+            ).fetchone() is not None
+
+    def events(self, run_id: str) -> list[dict[str, Any]]:
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT sequence, event_type, payload_json, created_at "
+                "FROM events WHERE run_id = ? ORDER BY sequence",
+                (run_id,),
+            ).fetchall()
+            return [
+                {
+                    "sequence": row["sequence"],
+                    "type": row["event_type"],
+                    "payload": json.loads(row["payload_json"]),
+                    "created_at": row["created_at"],
+                }
+                for row in rows
+            ]
