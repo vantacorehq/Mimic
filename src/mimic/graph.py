@@ -21,9 +21,7 @@ def execution_order(workflow: WorkflowDefinition) -> list[str]:
     for step in workflow.steps:
         for dependency in step.depends_on:
             if dependency not in steps:
-                raise WorkflowError(
-                    f"step {step.id!r} depends on unknown step {dependency!r}"
-                )
+                raise WorkflowError(f"step {step.id!r} depends on unknown step {dependency!r}")
             if dependency == step.id:
                 raise WorkflowError(f"step {step.id!r} cannot depend on itself")
             indegree[step.id] += 1
