@@ -82,3 +82,11 @@ footer a{color:var(--cyan);text-decoration:none}
 @media(max-width:600px){.shell{padding:0 14px}.top-meta{font-size:8px}.brand small{display:none}.hero{min-height:190px}.hero-mark{width:100px;margin-left:-20px;transform:scale(.65)}.subhead{font-size:13px}.editor-panel,.state-panel,.activity-panel{padding:17px}.controls{flex-direction:column}.event{grid-template-columns:20px 1fr}.event-time{display:none}footer{flex-wrap:wrap;font-size:8px}}
 
 .design-result{min-height:18px;margin-top:12px;color:var(--green);font:10px/1.6 var(--mono);overflow-wrap:anywhere}
+
+.inventory-panel{margin-top:24px;padding-top:18px;border-top:1px solid var(--line)}
+.inventory-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.text-button{border:0;background:transparent;color:var(--muted);font:10px var(--mono);letter-spacing:.08em;cursor:pointer}
+.text-button:hover{color:var(--text)}
+.inventory-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.inventory-row{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.02);font:11px var(--mono);color:var(--muted)}
+.inventory-row strong{color:var(--text);font-size:13px}
