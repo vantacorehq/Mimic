@@ -11,6 +11,8 @@ const approvalNode = document.querySelector("#approval");
 const approvalLabel = document.querySelector("#approval-label");
 const eventCount = document.querySelector("#event-count");
 const toastNode = document.querySelector("#toast");
+const inventoryNode = document.querySelector("#inventory");
+const refreshInventoryButton = document.querySelector("#refresh-inventory");
 
 let activeRun = null;
 let approvalStep = null;
@@ -83,6 +85,28 @@ function renderEvents(events) {
   });
 }
 
+async function loadInventory() {
+  const response = await fetch("/inventory");
+  if (!response.ok) throw new Error("Could not load inventory.");
+  const payload = await response.json();
+  inventoryNode.replaceChildren();
+  const entries = Object.entries(payload.items).sort(([left], [right]) => left.localeCompare(right));
+  if (entries.length === 0) {
+    inventoryNode.textContent = "No stock records.";
+    return;
+  }
+  entries.forEach(([sku, quantity]) => {
+    const row = document.createElement("div");
+    row.className = "inventory-row";
+    const name = document.createElement("span");
+    name.textContent = sku;
+    const value = document.createElement("strong");
+    value.textContent = String(quantity);
+    row.append(name, value);
+    inventoryNode.append(row);
+  });
+}
+
 async function refreshRun(runId) {
   const [runResponse, eventResponse] = await Promise.all([
     fetch("/runs/" + encodeURIComponent(runId)),
@@ -95,6 +119,7 @@ async function refreshRun(runId) {
   setStatus(run.status);
   renderSteps(run);
   renderEvents(events);
+  await loadInventory();
   const waiting = run.steps.find((step) => step.status === "awaiting_approval");
   approvalStep = waiting ? waiting.step_id : null;
   approvalNode.classList.toggle("hidden", !approvalStep);
@@ -157,6 +182,11 @@ async function validateDesign() {
     setBusy(false);
   }
 }
+
+refreshInventoryButton.addEventListener("click", () => {
+  loadInventory().catch((error) => toast(error.message));
+});
+loadInventory().catch((error) => toast(error.message));
 
 designButton.addEventListener("click", validateDesign);
 simulateButton.addEventListener("click", () => startRun("simulate"));
