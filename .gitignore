@@ -1,0 +1,1 @@
+.venv/\n__pycache__/\n.pytest_cache/\n.ruff_cache/\n*.py[cod]\n*.db\n.env\ndist/\nbuild/\n
