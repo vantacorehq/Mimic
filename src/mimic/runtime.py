@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sqlite3
 import threading
 import uuid
 from collections.abc import Callable
@@ -78,19 +79,34 @@ class Runtime:
 
             run_id = str(uuid.uuid4())
             created_at = timestamp()
-            self.store.create_run(
-                {
-                    "id": run_id,
-                    "workflow_name": workflow.name,
-                    "mode": mode,
-                    "status": "running",
-                    "workflow": workflow_data,
-                    "idempotency_key": idempotency_key,
-                    "workflow_digest": fingerprint,
-                    "created_at": created_at,
-                    "step_ids": order,
-                }
-            )
+            try:
+                self.store.create_run(
+                    {
+                        "id": run_id,
+                        "workflow_name": workflow.name,
+                        "mode": mode,
+                        "status": "running",
+                        "workflow": workflow_data,
+                        "idempotency_key": idempotency_key,
+                        "workflow_digest": fingerprint,
+                        "created_at": created_at,
+                        "step_ids": order,
+                    }
+                )
+            except sqlite3.IntegrityError as exc:
+                if idempotency_key is None:
+                    raise
+                existing = self.store.find_idempotent(idempotency_key)
+                if existing is None:
+                    raise
+                if existing["workflow_digest"] != fingerprint:
+                    raise WorkflowError(
+                        "idempotency key was already used for a different request"
+                    ) from exc
+                result = self.store.get_run(existing["id"])
+                if result is None:
+                    raise RuntimeError("idempotency record points to a missing run") from exc
+                return result
 
             if mode == "simulate":
                 step_map = {step.id: step for step in workflow.steps}
@@ -192,7 +208,8 @@ class Runtime:
             state = next(item for item in run["steps"] if item["step_id"] == step_id)
             if state["status"] != "awaiting_approval":
                 raise WorkflowError("step is not awaiting approval")
-            self.store.approve(run_id, step_id, approved_by, timestamp())
+            if not self.store.is_approved(run_id, step_id):
+                self.store.approve(run_id, step_id, approved_by, timestamp())
             self._continue(run_id)
             result = self.store.get_run(run_id)
             if result is None:
