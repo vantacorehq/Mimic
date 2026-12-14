@@ -46,6 +46,26 @@ class Runtime:
                 raise ValueError(f"action is already registered: {name}")
             self.actions[name] = handler
 
+    def design(self, workflow: WorkflowDefinition) -> dict[str, Any]:
+        """Validate a workflow and return its deterministic plan without creating a run."""
+        with self._lock:
+            order = execution_order(workflow)
+            unknown = sorted({step.action for step in workflow.steps} - self.actions.keys())
+            if unknown:
+                raise WorkflowError(f"unregistered action(s): {', '.join(unknown)}")
+            return {
+                "workflow_name": workflow.name,
+                "version": workflow.version,
+                "step_count": len(workflow.steps),
+                "execution_order": order,
+                "dependency_edges": [
+                    {"from": dependency, "to": step.id}
+                    for step in workflow.steps
+                    for dependency in step.depends_on
+                ],
+                "actions": sorted({step.action for step in workflow.steps}),
+            }
+
     def create_run(
         self,
         workflow: WorkflowDefinition,
