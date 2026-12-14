@@ -20,6 +20,8 @@ app = FastAPI(
 )
 runtime = Runtime(Store(os.environ.get("MIMIC_DB", "mimic.db")))
 WEB_DIR = Path(__file__).resolve().parents[2] / "web"
+if not WEB_DIR.is_dir():
+    WEB_DIR = Path(__file__).resolve().parent / "web"
 app.mount("/web", StaticFiles(directory=WEB_DIR), name="web")
 
 
@@ -36,7 +38,7 @@ def health() -> dict[str, str]:
 @app.post("/runs", status_code=201)
 def create_run(
     request: RunRequest,
-    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", max_length=200),
 ) -> dict[str, Any]:
     try:
         return runtime.create_run(request.workflow, request.mode, idempotency_key)
