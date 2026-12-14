@@ -71,6 +71,16 @@ def get_run(run_id: str) -> dict[str, Any]:
     return result
 
 
+@app.post("/runs/{run_id}/resume")
+def resume(run_id: str) -> dict[str, Any]:
+    try:
+        return runtime.resume(run_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="run not found") from exc
+    except WorkflowError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
 @app.post("/runs/{run_id}/approve")
 def approve(run_id: str, request: ApprovalRequest) -> dict[str, Any]:
     try:
