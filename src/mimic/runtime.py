@@ -54,6 +54,10 @@ class Runtime:
         with self._lock:
             order = execution_order(workflow)
             workflow_data = workflow.model_dump(mode="json")
+            try:
+                json.dumps(workflow_data, allow_nan=False)
+            except (TypeError, ValueError) as exc:
+                raise WorkflowError("workflow contains non-JSON or non-finite values") from exc
             fingerprint = canonical_digest({"workflow": workflow_data, "mode": mode})
 
             if idempotency_key:
