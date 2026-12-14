@@ -125,6 +125,7 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000) for the operations workspace
 | Endpoint | Purpose |
 |---|---|
 | `GET /health` | Service health. |
+| `GET /inventory` | Read current persistent SKU balances. |
 | `POST /design/validate` | Validate a workflow and return its execution plan without creating a run or invoking handlers. |
 | `POST /runs` | Create a simulation or execution run. Supports `Idempotency-Key`. |
 | `GET /runs/{run_id}` | Read workflow and step state. |
