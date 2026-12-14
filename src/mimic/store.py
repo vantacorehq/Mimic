@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -11,21 +12,34 @@ class Store:
 
     def __init__(self, path: str = "mimic.db") -> None:
         self.path = path
-        if path != ":memory:":
+        self._memory = path == ":memory:"
+        self._database = (
+            f"file:mimic-{uuid.uuid4().hex}?mode=memory&cache=shared"
+            if self._memory
+            else path
+        )
+        self._keeper = (
+            sqlite3.connect(self._database, uri=True, check_same_thread=False)
+            if self._memory
+            else None
+        )
+        if not self._memory:
             Path(path).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
     def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.path, timeout=15)
+        connection = sqlite3.connect(
+            self._database, timeout=15, uri=self._memory
+        )
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute("PRAGMA busy_timeout = 15000")
-        if self.path != ":memory:":
-            connection.execute("PRAGMA journal_mode = WAL")
         return connection
 
     def _initialize(self) -> None:
         with self._connect() as db:
+            if not self._memory:
+                db.execute("PRAGMA journal_mode = WAL")
             db.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS runs (
@@ -75,7 +89,7 @@ class Store:
     ) -> None:
         db.execute(
             "INSERT INTO events(run_id, event_type, payload_json, created_at) VALUES (?, ?, ?, ?)",
-            (run_id, event_type, json.dumps(payload, sort_keys=True), created_at),
+            (run_id, event_type, json.dumps(payload, sort_keys=True, allow_nan=False), created_at),
         )
 
     def create_run(self, run: dict[str, Any]) -> None:
@@ -91,7 +105,7 @@ class Store:
                         run["workflow_name"],
                         run["mode"],
                         run["status"],
-                        json.dumps(run["workflow"], sort_keys=True),
+                        json.dumps(run["workflow"], sort_keys=True, allow_nan=False),
                         run["idempotency_key"],
                         run["workflow_digest"],
                         run["created_at"],
@@ -168,7 +182,9 @@ class Store:
                 "WHERE run_id = ? AND step_id = ?",
                 (
                     status,
-                    json.dumps(result, sort_keys=True) if result is not None else None,
+                    json.dumps(result, sort_keys=True, allow_nan=False)
+                    if result is not None
+                    else None,
                     run_id,
                     step_id,
                 ),
