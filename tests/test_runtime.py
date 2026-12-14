@@ -149,3 +149,49 @@ def test_persisted_approval_can_resume_after_interruption(runtime):
     runtime.store.approve(paused["id"], "confirm", "operator", "2026-01-01T00:00:00+00:00")
     resumed = runtime.approve(paused["id"], "confirm", "operator")
     assert resumed["status"] == "completed"
+
+def test_downstream_action_receives_completed_dependency_result(runtime):
+    received = []
+    runtime.register_action("consume", lambda payload: received.append(payload) or {"accepted": True})
+    result = runtime.create_run(
+        workflow(
+            [
+                {"id": "source", "action": "echo", "input": {"order_id": "VC-3001"}},
+                {
+                    "id": "consumer",
+                    "action": "consume",
+                    "depends_on": ["source"],
+                    "input": {"order": {"$ref": "source.echo.order_id"}},
+                },
+            ]
+        ),
+        "execute",
+    )
+
+    assert result["status"] == "completed"
+    assert received == [{"order": "VC-3001"}]
+
+
+def test_missing_result_path_fails_step_without_invoking_handler(runtime):
+    calls = []
+    runtime.register_action("consume", lambda payload: calls.append(payload) or {"ok": True})
+    result = runtime.create_run(
+        workflow(
+            [
+                {"id": "source", "action": "echo", "input": {"present": True}},
+                {
+                    "id": "consumer",
+                    "action": "consume",
+                    "depends_on": ["source"],
+                    "input": {"value": {"$ref": "source.echo.missing"}},
+                },
+            ]
+        ),
+        "execute",
+    )
+
+    assert result["status"] == "failed"
+    assert result["steps"][1]["status"] == "failed"
+    assert result["steps"][1]["result"]["error_type"] == "WorkflowError"
+    assert calls == []
+
