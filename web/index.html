@@ -59,10 +59,12 @@
   ]
 }</textarea>
           <div class="controls">
+            <button id="design" class="button secondary"><span class="button-icon">◇</span> Validate design</button>
             <button id="simulate" class="button secondary"><span class="button-icon">◌</span> Simulate</button>
             <button id="execute" class="button primary"><span class="button-icon">▶</span> Execute workflow</button>
           </div>
-          <p class="hint">Simulation never invokes action handlers. Execution uses only registered local actions.</p>
+          <div id="design-result" class="design-result" aria-live="polite"></div>
+          <p class="hint">Design validates without creating a run. Simulation never invokes handlers. Execution uses registered local agents.</p>
         </div>
 
         <div class="panel state-panel">
