@@ -19,8 +19,10 @@ app = FastAPI(
     version="0.1.0",
     description="Controlled business workflow simulation and execution.",
 )
-runtime = Runtime(Store(os.environ.get("MIMIC_DB", "mimic.db")))
-register_order_agents(runtime, {"KEYBOARD": 100, "MOUSE": 250})
+store = Store(os.environ.get("MIMIC_DB", "mimic.db"))
+store.initialize_inventory({"KEYBOARD": 100, "MOUSE": 250})
+runtime = Runtime(store)
+register_order_agents(runtime, store)
 WEB_DIR = Path(__file__).resolve().parents[2] / "web"
 if not WEB_DIR.is_dir():
     WEB_DIR = Path(__file__).resolve().parent / "web"
