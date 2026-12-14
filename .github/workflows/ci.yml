@@ -22,7 +22,7 @@ jobs:
           cache: pip
       - run: python -m pip install -e ".[dev]"
       - run: ruff check .
-      - run: ruff format --diff . || true
+      - run: ruff format --check .
       - run: pytest
       - run: python examples/order_intake.py
       - run: python -m pip wheel --no-deps . --wheel-dir dist
