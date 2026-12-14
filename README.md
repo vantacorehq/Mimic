@@ -50,6 +50,22 @@ flowchart TB
 
 The runtime is intentionally small: a typed workflow contract, deterministic topological ordering, dependency-scoped result references, an explicit action registry, persisted approvals, a durable SQLite inventory ledger, and transactional state/audit writes. The workspace seeds its sample SKUs only when they do not already exist, so reservations survive service restarts. A step can consume an earlier result with an exact `{"$ref":"step_id.path.to.value"}` expression. DESIGN rejects references to unknown steps and steps outside the dependency chain; EXECUTE resolves the value from the persisted result of the completed dependency.
 
+## Order workflow graph
+
+```mermaid
+flowchart LR
+    ORDER["Order payload"] --> INTAKE["Order Intake Agent"]
+    INTAKE -->|"validated order · $ref intake"| GATE{"Human approval"}
+    GATE -->|"approved"| STOCK["Inventory Agent"]
+    STOCK -->|"reservation · $ref reserve"| FULFILL["Fulfillment Agent"]
+    FULFILL --> MANIFEST["Pick manifest"]
+    INTAKE -.-> AUDIT[("SQLite run + audit log")]
+    STOCK -.-> AUDIT
+    FULFILL -.-> AUDIT
+```
+
+The arrows between agents carry persisted JSON results. The inventory step cannot execute until its approval gate is satisfied; fulfillment consumes the actual reservation result rather than reconstructing quantities from the original request.
+
 ## Three operating modes
 
 | Mode | What happens | Side effects |
