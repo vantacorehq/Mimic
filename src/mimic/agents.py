@@ -50,7 +50,10 @@ class InventoryAgent:
 
     def __call__(self, payload: dict[str, Any]) -> dict[str, Any]:
         order = OrderIntakeAgent()(payload)
-        requested = {item["sku"]: item["quantity"] for item in order["items"]}
+        requested: dict[str, int] = {}
+        for item in order["items"]:
+            sku = item["sku"]
+            requested[sku] = requested.get(sku, 0) + item["quantity"]
         shortages = {
             sku: {"requested": quantity, "available": self.inventory.get(sku, 0)}
             for sku, quantity in requested.items()
