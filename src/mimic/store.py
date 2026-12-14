@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 import uuid
@@ -185,7 +186,11 @@ class Store:
             )
             if cursor.rowcount != 1:
                 raise KeyError(f"{run_id}/{step_id}")
-            self._event(db, run_id, event, {"step_id": step_id, "status": status}, at)
+            event_payload: dict[str, Any] = {"step_id": step_id, "status": status}
+            if result is not None:
+                encoded_result = json.dumps(result, sort_keys=True, allow_nan=False).encode("utf-8")
+                event_payload["result_sha256"] = hashlib.sha256(encoded_result).hexdigest()
+            self._event(db, run_id, event, event_payload, at)
 
     def approve(self, run_id: str, step_id: str, approved_by: str, at: str) -> None:
         with self._connect() as db, db:
