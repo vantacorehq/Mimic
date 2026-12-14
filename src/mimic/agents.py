@@ -49,7 +49,9 @@ class InventoryAgent:
         self.inventory = inventory
 
     def __call__(self, payload: dict[str, Any]) -> dict[str, Any]:
-        order = OrderIntakeAgent()(payload)
+        order = payload.get("order")
+        if not isinstance(order, dict) or not isinstance(order.get("items"), list):
+            raise ValueError("inventory reservation requires a validated order result")
         requested: dict[str, int] = {}
         for item in order["items"]:
             sku = item["sku"]
@@ -79,12 +81,18 @@ class FulfillmentAgent:
     """Create a deterministic local pick manifest; no carrier or external API is called."""
 
     def __call__(self, payload: dict[str, Any]) -> dict[str, Any]:
-        order = OrderIntakeAgent()(payload)
+        order = payload.get("order")
+        reservation = payload.get("reservation")
+        if not isinstance(order, dict) or not isinstance(reservation, dict):
+            raise ValueError("fulfillment requires order and reservation results")
+        if reservation.get("status") != "reserved":
+            raise ValueError("fulfillment requires a completed inventory reservation")
         return {
             "order_id": order["order_id"],
             "manifest_id": f"manifest-{order['order_id']}",
             "status": "ready_for_pick",
-            "pick_list": sorted(order["items"], key=lambda item: item["sku"]),
+            "reservation_id": f"reservation-{order['order_id']}",
+            "pick_list": reservation["reservation"],
         }
 
 
@@ -100,13 +108,16 @@ def order_workflow(order: dict[str, Any]) -> WorkflowDefinition:
                 "action": "inventory_reservation",
                 "depends_on": ["intake"],
                 "requires_approval": True,
-                "input": order,
+                "input": {"order": {"$ref": "intake"}},
             },
             {
                 "id": "fulfillment",
                 "action": "fulfillment_manifest",
                 "depends_on": ["reserve"],
-                "input": order,
+                "input": {
+                    "order": {"$ref": "intake"},
+                    "reservation": {"$ref": "reserve"},
+                },
             },
         ],
     )
