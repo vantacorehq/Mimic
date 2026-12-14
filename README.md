@@ -54,7 +54,7 @@ The runtime is intentionally small: a typed workflow contract, deterministic top
 
 | Mode | What happens | Side effects |
 |---|---|---|
-| **DESIGN** | Validate the workflow contract, dependencies, action names, and execution order. | None |
+| **DESIGN** | Validate the workflow contract, dependencies, registered action names, and deterministic execution order through `POST /design/validate`. The workspace exposes this as **Validate design**. | None |
 | **SIMULATE** | Record the ordered plan and each step as simulated. Action handlers are never called. | None |
 | **EXECUTE** | Run registered agents in dependency order; pause at approval gates; resume after approval. | Only the explicitly registered local handlers |
 
@@ -112,7 +112,7 @@ Requires Python 3.11 or newer.
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-# Windows: .venv\\Scripts\\activate
+# Windows: .venv\Scripts\activate
 python -m pip install -e ".[dev]"
 pytest
 mimic serve
@@ -125,6 +125,7 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000) for the operations workspace
 | Endpoint | Purpose |
 |---|---|
 | `GET /health` | Service health. |
+| `POST /design/validate` | Validate a workflow and return its execution plan without creating a run or invoking handlers. |
 | `POST /runs` | Create a simulation or execution run. Supports `Idempotency-Key`. |
 | `GET /runs/{run_id}` | Read workflow and step state. |
 | `POST /runs/{run_id}/approve` | Record an approval and resume an execution. |
