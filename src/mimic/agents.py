@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import MutableMapping
+from threading import RLock
 from typing import Any
 
 from mimic.models import WorkflowDefinition
@@ -47,6 +48,15 @@ class InventoryAgent:
 
     def __init__(self, inventory: MutableMapping[str, int]) -> None:
         self.inventory = inventory
+        self._lock = RLock()
+        self._validate_inventory()
+
+    def _validate_inventory(self) -> None:
+        for sku, quantity in self.inventory.items():
+            if not isinstance(sku, str) or not sku.strip():
+                raise ValueError("inventory SKU keys must be non-empty strings")
+            if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 0:
+                raise ValueError(f"inventory quantity for {sku!r} must be a non-negative integer")
 
     def __call__(self, payload: dict[str, Any]) -> dict[str, Any]:
         order = payload.get("order")
@@ -56,16 +66,21 @@ class InventoryAgent:
         for item in order["items"]:
             sku = item["sku"]
             requested[sku] = requested.get(sku, 0) + item["quantity"]
-        shortages = {
-            sku: {"requested": quantity, "available": self.inventory.get(sku, 0)}
-            for sku, quantity in requested.items()
-            if self.inventory.get(sku, 0) < quantity
-        }
-        if shortages:
-            raise ValueError(f"insufficient inventory: {shortages}")
 
-        for sku, quantity in requested.items():
-            self.inventory[sku] -= quantity
+        with self._lock:
+            self._validate_inventory()
+            shortages = {
+                sku: {"requested": quantity, "available": self.inventory.get(sku, 0)}
+                for sku, quantity in requested.items()
+                if self.inventory.get(sku, 0) < quantity
+            }
+            if shortages:
+                raise ValueError(f"insufficient inventory: {shortages}")
+
+            for sku, quantity in requested.items():
+                self.inventory[sku] -= quantity
+
+            remaining = {sku: self.inventory[sku] for sku in sorted(requested)}
 
         return {
             "order_id": order["order_id"],
@@ -73,7 +88,7 @@ class InventoryAgent:
             "reservation": [
                 {"sku": sku, "quantity": quantity} for sku, quantity in sorted(requested.items())
             ],
-            "remaining_inventory": {sku: self.inventory[sku] for sku in sorted(requested)},
+            "remaining_inventory": remaining,
         }
 
 
