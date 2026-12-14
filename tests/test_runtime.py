@@ -132,3 +132,19 @@ def test_action_must_return_json_compatible_object(runtime):
     )
     assert result["status"] == "failed"
     assert result["steps"][0]["status"] == "failed"
+
+def test_persisted_approval_can_resume_after_interruption(runtime):
+    definition = workflow(
+        [
+            {
+                "id": "confirm",
+                "action": "manual_task",
+                "requires_approval": True,
+                "input": {"task": "confirm"},
+            }
+        ]
+    )
+    paused = runtime.create_run(definition, "execute")
+    runtime.store.approve(paused["id"], "confirm", "operator", "2026-01-01T00:00:00+00:00")
+    resumed = runtime.approve(paused["id"], "confirm", "operator")
+    assert resumed["status"] == "completed"
