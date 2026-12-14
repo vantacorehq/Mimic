@@ -1,7 +1,6 @@
 from mimic.store import Store
 
 
-
 def test_in_memory_store_keeps_schema_across_connections():
     store = Store(":memory:")
     store.create_run(
@@ -42,7 +41,6 @@ def test_inventory_reservation_is_atomic_and_persistent(tmp_path):
     assert reopened.inventory_snapshot() == {"KEYBOARD": 3, "MOUSE": 0}
 
 
-
 def test_inventory_seed_does_not_overwrite_existing_balances(tmp_path):
     store = Store(str(tmp_path / "seed.sqlite3"))
     store.initialize_inventory({"MOUSE": 8})
@@ -61,7 +59,6 @@ def test_inventory_reservation_is_idempotent_by_order_key(tmp_path):
 
     assert first == retry == {"MOUSE": 7}
     assert store.inventory_snapshot() == {"MOUSE": 7}
-
 
 
 def test_inventory_reservation_key_rejects_changed_request(tmp_path):
