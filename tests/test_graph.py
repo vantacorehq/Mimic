@@ -4,8 +4,10 @@ from mimic.graph import WorkflowError, execution_order
 from mimic.models import WorkflowDefinition
 
 
+
 def make_workflow(steps):
     return WorkflowDefinition(name="graph-test", version="1", steps=steps)
+
 
 
 def test_order_is_deterministic_and_respects_dependencies():
@@ -19,6 +21,7 @@ def test_order_is_deterministic_and_respects_dependencies():
     assert execution_order(workflow) == ["a-first", "b-independent", "z-last"]
 
 
+
 def test_duplicate_step_ids_are_rejected():
     workflow = make_workflow(
         [
@@ -28,6 +31,7 @@ def test_duplicate_step_ids_are_rejected():
     )
     with pytest.raises(WorkflowError, match="unique"):
         execution_order(workflow)
+
 
 
 def test_unknown_dependency_is_rejected():
@@ -40,6 +44,7 @@ def test_unknown_dependency_is_rejected():
         execution_order(workflow)
 
 
+
 def test_self_dependency_is_rejected():
     workflow = make_workflow(
         [
@@ -48,6 +53,7 @@ def test_self_dependency_is_rejected():
     )
     with pytest.raises(WorkflowError, match="itself"):
         execution_order(workflow)
+
 
 
 def test_dependency_cycle_is_rejected():
@@ -60,6 +66,7 @@ def test_dependency_cycle_is_rejected():
     with pytest.raises(WorkflowError, match="cycle"):
         execution_order(workflow)
 
+
 def test_result_reference_must_target_a_transitive_dependency():
     from mimic.graph import validate_result_references
 
@@ -71,6 +78,7 @@ def test_result_reference_must_target_a_transitive_dependency():
     )
     with pytest.raises(WorkflowError, match="without depending"):
         validate_result_references(workflow)
+
 
 
 def test_result_reference_accepts_transitive_dependency():
@@ -91,6 +99,7 @@ def test_result_reference_accepts_transitive_dependency():
     validate_result_references(workflow)
 
 
+
 def test_malformed_result_reference_is_rejected():
     from mimic.graph import validate_result_references
 
@@ -107,4 +116,3 @@ def test_malformed_result_reference_is_rejected():
     )
     with pytest.raises(WorkflowError, match="invalid result reference"):
         validate_result_references(workflow)
-
