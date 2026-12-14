@@ -3,7 +3,6 @@ from mimic.runtime import Runtime
 from mimic.store import Store
 
 
-
 def sample_order():
     return {
         "order_id": "VC-2048",
@@ -13,7 +12,6 @@ def sample_order():
             {"sku": "MOUSE", "quantity": 2},
         ],
     }
-
 
 
 def test_order_agents_run_from_intake_through_approval_to_audit(tmp_path):
@@ -60,7 +58,6 @@ def test_order_agents_run_from_intake_through_approval_to_audit(tmp_path):
     assert [event["sequence"] for event in events] == list(range(1, 9))
 
 
-
 def test_order_simulation_does_not_call_agents_or_reserve_inventory(tmp_path):
     inventory = {"KEYBOARD": 4, "MOUSE": 7}
     runtime = Runtime(Store(str(tmp_path / "simulation.sqlite3")))
@@ -80,7 +77,6 @@ def test_order_simulation_does_not_call_agents_or_reserve_inventory(tmp_path):
     ]
 
 
-
 def test_inventory_agent_rejects_shortage_without_partial_reservation(tmp_path):
     inventory = {"KEYBOARD": 4, "MOUSE": 1}
     runtime = Runtime(Store(str(tmp_path / "shortage.sqlite3")))
@@ -96,7 +92,6 @@ def test_inventory_agent_rejects_shortage_without_partial_reservation(tmp_path):
         "step.failed",
         "run.failed",
     ]
-
 
 
 def test_inventory_agent_aggregates_duplicate_sku_lines(tmp_path):
