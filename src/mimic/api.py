@@ -8,6 +8,7 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from mimic.agents import register_order_agents
 from mimic.graph import WorkflowError
 from mimic.models import ApprovalRequest, RunRequest, WorkflowDefinition
 from mimic.runtime import Runtime
@@ -19,6 +20,7 @@ app = FastAPI(
     description="Controlled business workflow simulation and execution.",
 )
 runtime = Runtime(Store(os.environ.get("MIMIC_DB", "mimic.db")))
+register_order_agents(runtime, {"KEYBOARD": 100, "MOUSE": 250})
 WEB_DIR = Path(__file__).resolve().parents[2] / "web"
 if not WEB_DIR.is_dir():
     WEB_DIR = Path(__file__).resolve().parent / "web"
