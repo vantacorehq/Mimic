@@ -46,3 +46,12 @@ def test_unknown_action_returns_validation_error(tmp_path, monkeypatch):
         },
     )
     assert response.status_code == 422
+
+def test_workspace_and_static_assets_are_served():
+    client = TestClient(api.app)
+    page = client.get("/")
+    assert page.status_code == 200
+    assert "MIMIC" in page.text
+    asset = client.get("/web/media/mimic-mark.svg")
+    assert asset.status_code == 200
+    assert "<svg" in asset.text
