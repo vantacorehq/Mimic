@@ -15,6 +15,7 @@ def workflow(steps):
     return WorkflowDefinition(name="order-intake", version="1", steps=steps)
 
 
+
 def test_simulation_never_calls_action(runtime):
     called = []
     runtime.register_action("capture", lambda payload: called.append(payload) or {"ok": True})
@@ -25,6 +26,7 @@ def test_simulation_never_calls_action(runtime):
     assert result["status"] == "simulated"
     assert result["steps"][0]["status"] == "simulated"
     assert called == []
+
 
 
 def test_execution_pauses_and_resumes_after_approval(runtime):
@@ -50,6 +52,7 @@ def test_execution_pauses_and_resumes_after_approval(runtime):
     assert calls == [{"stage": 1}, {"stage": 2}]
 
 
+
 def test_simulated_run_cannot_be_approved(runtime):
     result = runtime.create_run(
         workflow(
@@ -67,11 +70,13 @@ def test_simulated_run_cannot_be_approved(runtime):
         runtime.approve(result["id"], "approval", "operator")
 
 
+
 def test_idempotency_returns_original_run(runtime):
     definition = workflow([{"id": "step", "action": "echo"}])
     first = runtime.create_run(definition, "simulate", "external-request-42")
     second = runtime.create_run(definition, "simulate", "external-request-42")
     assert second["id"] == first["id"]
+
 
 
 def test_idempotency_rejects_different_payload(runtime):
@@ -88,12 +93,14 @@ def test_idempotency_rejects_different_payload(runtime):
         )
 
 
+
 def test_unregistered_action_is_rejected_before_run_creation(runtime):
     with pytest.raises(WorkflowError, match="unregistered"):
         runtime.create_run(
             workflow([{"id": "step", "action": "not_registered"}]),
             "execute",
         )
+
 
 
 def test_handler_failure_marks_run_failed(runtime):
@@ -110,6 +117,7 @@ def test_handler_failure_marks_run_failed(runtime):
     assert result["steps"][0]["result"]["error_type"] == "RuntimeError"
 
 
+
 def test_audit_events_are_monotonic(runtime):
     result = runtime.create_run(
         workflow([{"id": "step", "action": "echo"}]),
@@ -124,6 +132,7 @@ def test_audit_events_are_monotonic(runtime):
     ]
 
 
+
 def test_action_must_return_json_compatible_object(runtime):
     runtime.register_action("bad_result", lambda _payload: {"value": object()})
     result = runtime.create_run(
@@ -132,6 +141,7 @@ def test_action_must_return_json_compatible_object(runtime):
     )
     assert result["status"] == "failed"
     assert result["steps"][0]["status"] == "failed"
+
 
 
 def test_persisted_approval_can_resume_after_interruption(runtime):
