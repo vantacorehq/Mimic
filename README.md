@@ -48,7 +48,7 @@ flowchart TB
     AUDIT --> API
 ```
 
-The runtime is intentionally small: a typed workflow contract, deterministic topological ordering, dependency-scoped result references, an opt-in action registry, persisted approvals, and transactional SQLite state/audit writes. A step can consume an earlier result with an exact `{"$ref":"step_id.path.to.value"}` expression. DESIGN rejects references to unknown steps and steps outside the dependency chain; EXECUTE resolves the value from the persisted result of the completed dependency.
+The runtime is intentionally small: a typed workflow contract, deterministic topological ordering, dependency-scoped result references, an explicit action registry, persisted approvals, a durable SQLite inventory ledger, and transactional state/audit writes. The workspace seeds its sample SKUs only when they do not already exist, so reservations survive service restarts. A step can consume an earlier result with an exact `{"$ref":"step_id.path.to.value"}` expression. DESIGN rejects references to unknown steps and steps outside the dependency chain; EXECUTE resolves the value from the persisted result of the completed dependency.
 
 ## Three operating modes
 
@@ -142,6 +142,8 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000) for the operations workspace
 - Execution invokes only explicitly registered action names.
 - Approval records survive process restarts and are included in the audit trail.
 - Run creation supports idempotency keys and rejects key reuse with a different workflow.
+- Inventory reservations run in a SQLite `BEGIN IMMEDIATE` transaction, reject shortages before changing any SKU, and persist across process restarts.
+- Each step audit event includes a SHA-256 digest of its stored result, allowing consumers to verify that the event refers to the same result data.
 - State changes and their corresponding audit events are committed in the same SQLite transaction.
 - Handler failures are recorded as failed steps and failed runs.
 - The CI matrix runs Ruff, pytest, and wheel-content checks on Python 3.11, 3.12, and 3.13.
