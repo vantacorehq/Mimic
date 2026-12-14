@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from mimic.graph import WorkflowError
 from mimic.models import ApprovalRequest, RunRequest
@@ -16,6 +19,13 @@ app = FastAPI(
     description="Controlled business workflow simulation and execution.",
 )
 runtime = Runtime(Store(os.environ.get("MIMIC_DB", "mimic.db")))
+WEB_DIR = Path(__file__).resolve().parents[2] / "web"
+app.mount("/web", StaticFiles(directory=WEB_DIR), name="web")
+
+
+@app.get("/", include_in_schema=False)
+def workspace() -> FileResponse:
+    return FileResponse(WEB_DIR / "index.html")
 
 
 @app.get("/health")
