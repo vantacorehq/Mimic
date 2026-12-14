@@ -143,9 +143,7 @@ def order_workflow(order: dict[str, Any]) -> WorkflowDefinition:
     )
 
 
-def register_order_agents(
-    runtime: Runtime, inventory: MutableMapping[str, int] | Store
-) -> None:
+def register_order_agents(runtime: Runtime, inventory: MutableMapping[str, int] | Store) -> None:
     """Register deterministic, local business agents on a runtime instance."""
     runtime.register_action("order_intake", OrderIntakeAgent())
     runtime.register_action("inventory_reservation", InventoryAgent(inventory))
