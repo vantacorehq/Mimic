@@ -66,15 +66,12 @@ def test_design_validation_returns_plan_without_creating_run(tmp_path, monkeypat
     response = client.post(
         "/design/validate",
         json={
-            "mode": "simulate",
-            "workflow": {
-                "name": "design-check",
+            "name": "design-check",
                 "version": "1",
                 "steps": [
                     {"id": "release", "action": "inspect", "depends_on": ["prepare"]},
                     {"id": "prepare", "action": "inspect"},
                 ],
-            },
         },
     )
 
@@ -91,11 +88,9 @@ def test_design_validation_rejects_unknown_actions(tmp_path, monkeypatch):
     response = TestClient(api.app).post(
         "/design/validate",
         json={
-            "workflow": {
-                "name": "invalid-design",
+            "name": "invalid-design",
                 "version": "1",
                 "steps": [{"id": "step", "action": "not-registered"}],
-            }
         },
     )
 
