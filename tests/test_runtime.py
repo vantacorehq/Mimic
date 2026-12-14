@@ -30,16 +30,18 @@ def test_simulation_never_calls_action(runtime):
 def test_execution_pauses_and_resumes_after_approval(runtime):
     calls = []
     runtime.register_action("capture", lambda payload: calls.append(payload) or {"done": True})
-    definition = workflow([
-        {"id": "start", "action": "capture", "input": {"stage": 1}},
-        {
-            "id": "release",
-            "action": "capture",
-            "depends_on": ["start"],
-            "requires_approval": True,
-            "input": {"stage": 2},
-        },
-    ])
+    definition = workflow(
+        [
+            {"id": "start", "action": "capture", "input": {"stage": 1}},
+            {
+                "id": "release",
+                "action": "capture",
+                "depends_on": ["start"],
+                "requires_approval": True,
+                "input": {"stage": 2},
+            },
+        ]
+    )
     paused = runtime.create_run(definition, "execute")
     assert paused["status"] == "awaiting_approval"
     assert calls == [{"stage": 1}]
@@ -50,11 +52,15 @@ def test_execution_pauses_and_resumes_after_approval(runtime):
 
 def test_simulated_run_cannot_be_approved(runtime):
     result = runtime.create_run(
-        workflow([{
-            "id": "approval",
-            "action": "manual_task",
-            "requires_approval": True,
-        }]),
+        workflow(
+            [
+                {
+                    "id": "approval",
+                    "action": "manual_task",
+                    "requires_approval": True,
+                }
+            ]
+        ),
         "simulate",
     )
     with pytest.raises(WorkflowError, match="simulation"):
@@ -110,9 +116,7 @@ def test_audit_events_are_monotonic(runtime):
         "execute",
     )
     events = runtime.store.events(result["id"])
-    assert [event["sequence"] for event in events] == sorted(
-        event["sequence"] for event in events
-    )
+    assert [event["sequence"] for event in events] == sorted(event["sequence"] for event in events)
     assert [event["type"] for event in events] == [
         "run.created",
         "step.completed",
