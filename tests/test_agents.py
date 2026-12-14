@@ -89,6 +89,7 @@ def test_inventory_agent_rejects_shortage_without_partial_reservation(tmp_path):
         "run.failed",
     ]
 
+
 def test_inventory_agent_aggregates_duplicate_sku_lines(tmp_path):
     inventory = {"MOUSE": 5}
     runtime = Runtime(Store(str(tmp_path / "duplicate-sku.sqlite3")))
