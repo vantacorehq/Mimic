@@ -57,6 +57,7 @@ def test_workspace_and_static_assets_are_served():
     assert asset.status_code == 200
     assert "<svg" in asset.text
 
+
 def test_design_validation_returns_plan_without_creating_run(tmp_path, monkeypatch):
     runtime = Runtime(Store(str(tmp_path / "design.sqlite3")))
     calls = []
@@ -67,11 +68,11 @@ def test_design_validation_returns_plan_without_creating_run(tmp_path, monkeypat
         "/design/validate",
         json={
             "name": "design-check",
-                "version": "1",
-                "steps": [
-                    {"id": "release", "action": "inspect", "depends_on": ["prepare"]},
-                    {"id": "prepare", "action": "inspect"},
-                ],
+            "version": "1",
+            "steps": [
+                {"id": "release", "action": "inspect", "depends_on": ["prepare"]},
+                {"id": "prepare", "action": "inspect"},
+            ],
         },
     )
 
@@ -89,8 +90,8 @@ def test_design_validation_rejects_unknown_actions(tmp_path, monkeypatch):
         "/design/validate",
         json={
             "name": "invalid-design",
-                "version": "1",
-                "steps": [{"id": "step", "action": "not-registered"}],
+            "version": "1",
+            "steps": [{"id": "step", "action": "not-registered"}],
         },
     )
 
