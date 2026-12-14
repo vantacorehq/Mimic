@@ -177,7 +177,9 @@ class Runtime:
                         elif isinstance(resolved, list) and part.isdecimal():
                             index = int(part)
                             if index >= len(resolved):
-                                raise WorkflowError(f"result reference {reference!r} is out of range")
+                                raise WorkflowError(
+                                    f"result reference {reference!r} is out of range"
+                                )
                             resolved = resolved[index]
                         else:
                             raise WorkflowError(f"result reference {reference!r} does not exist")
