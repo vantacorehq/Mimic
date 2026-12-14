@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from mimic.graph import WorkflowError
-from mimic.models import ApprovalRequest, RunRequest
+from mimic.models import ApprovalRequest, RunRequest, WorkflowDefinition
 from mimic.runtime import Runtime
 from mimic.store import Store
 
@@ -36,9 +36,9 @@ def health() -> dict[str, str]:
 
 
 @app.post("/design/validate")
-def validate_design(request: RunRequest) -> dict[str, Any]:
+def validate_design(workflow: WorkflowDefinition) -> dict[str, Any]:
     try:
-        return runtime.design(request.workflow)
+        return runtime.design(workflow)
     except WorkflowError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
