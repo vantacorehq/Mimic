@@ -84,9 +84,7 @@ def validate_result_references(workflow: WorkflowDefinition) -> None:
 
         for source, _path in _references(step.input):
             if source not in steps:
-                raise WorkflowError(
-                    f"step {step_id!r} references unknown result source {source!r}"
-                )
+                raise WorkflowError(f"step {step_id!r} references unknown result source {source!r}")
             if source not in allowed:
                 raise WorkflowError(
                     f"step {step_id!r} references {source!r} without depending on it"
