@@ -222,3 +222,44 @@ def test_blank_idempotency_key_is_rejected(runtime):
     with pytest.raises(WorkflowError, match="idempotency key"):
         runtime.create_run(workflow([{"id": "step", "action": "echo"}]), "simulate", "   ")
 
+def test_interrupted_execution_can_be_resumed_without_replaying_completed_steps(runtime):
+    calls = []
+    runtime.register_action("first", lambda payload: calls.append("first") or {"ok": True})
+    runtime.register_action("second", lambda payload: calls.append("second") or {"ok": True})
+    definition = workflow(
+        [
+            {"id": "first-step", "action": "first"},
+            {"id": "second-step", "action": "second", "depends_on": ["first-step"]},
+        ]
+    )
+    continue_execution = runtime._continue
+    runtime._continue = lambda _run_id: None
+    interrupted = runtime.create_run(definition, "execute")
+    runtime._continue = continue_execution
+
+    resumed = runtime.resume(interrupted["id"])
+
+    assert resumed["status"] == "completed"
+    assert calls == ["first", "second"]
+
+
+def test_resume_rejects_approval_waiting_and_completed_runs(runtime):
+    waiting = runtime.create_run(
+        workflow(
+            [
+                {
+                    "id": "approval",
+                    "action": "echo",
+                    "requires_approval": True,
+                }
+            ]
+        ),
+        "execute",
+    )
+    with pytest.raises(WorkflowError, match="interrupted running"):
+        runtime.resume(waiting["id"])
+
+    completed = runtime.create_run(workflow([{"id": "done", "action": "echo"}]), "execute")
+    with pytest.raises(WorkflowError, match="interrupted running"):
+        runtime.resume(completed["id"])
+
