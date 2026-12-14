@@ -98,7 +98,10 @@ class Store:
                     ),
                 )
                 db.executemany(
-                    "INSERT INTO steps(run_id, step_id, ordinal, status) VALUES (?, ?, ?, 'pending')",
+                    (
+                        "INSERT INTO steps(run_id, step_id, ordinal, status) "
+                        "VALUES (?, ?, ?, 'pending')"
+                    ),
                     [
                         (run["id"], step_id, ordinal)
                         for ordinal, step_id in enumerate(run["step_ids"])
