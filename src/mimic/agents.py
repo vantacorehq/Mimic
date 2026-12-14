@@ -70,7 +70,7 @@ class InventoryAgent:
             requested[sku] = requested.get(sku, 0) + item["quantity"]
 
         if isinstance(self.inventory, Store):
-            remaining = self.inventory.reserve_inventory(requested)
+            remaining = self.inventory.reserve_inventory(requested, order["order_id"])
         else:
             with self._lock:
                 self._validate_inventory()
