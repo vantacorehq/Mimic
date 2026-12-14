@@ -39,6 +39,11 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.get("/inventory")
+def get_inventory() -> dict[str, dict[str, int]]:
+    return {"items": runtime.store.inventory_snapshot()}
+
+
 @app.post("/design/validate")
 def validate_design(workflow: WorkflowDefinition) -> dict[str, Any]:
     try:
