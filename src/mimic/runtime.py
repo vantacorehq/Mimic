@@ -33,10 +33,7 @@ class Runtime:
     def __init__(self, store: Store) -> None:
         self.store = store
         self._lock = threading.RLock()
-        self.actions: dict[str, Action] = {
-            "echo": lambda payload: {"echo": payload},
-            "manual_task": lambda payload: {"accepted": True, "task": payload},
-        }
+        self.actions: dict[str, Action] = {}
 
     def register_action(self, name: str, handler: Action) -> None:
         if not name or not callable(handler):
