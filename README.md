@@ -129,7 +129,8 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000) for the operations workspace
 | `POST /design/validate` | Validate a workflow and return its execution plan without creating a run or invoking handlers. |
 | `POST /runs` | Create a simulation or execution run. Supports `Idempotency-Key`. |
 | `GET /runs/{run_id}` | Read workflow and step state. |
-| `POST /runs/{run_id}/approve` | Record an approval and resume an execution. |
+| `POST /runs/{run_id}/approve` | Record an approval and resume an approval-gated execution. |
+| `POST /runs/{run_id}/resume` | Recover an interrupted execution while skipping steps already marked completed. |
 | `GET /runs/{run_id}/events` | Read the ordered audit trail. |
 
 ## Engineering guarantees
@@ -143,7 +144,8 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000) for the operations workspace
 - Execution invokes only explicitly registered action names.
 - Approval records survive process restarts and are included in the audit trail.
 - Run creation supports idempotency keys and rejects key reuse with a different workflow.
-- Inventory reservations run in a SQLite `BEGIN IMMEDIATE` transaction, reject shortages before changing any SKU, and persist across process restarts.
+- Inventory reservations run in a SQLite `BEGIN IMMEDIATE` transaction, reject shortages before changing any SKU, persist across process restarts, and are idempotent by order ID.
+- Interrupted runs can be resumed; already completed steps are not replayed. External action handlers still need their own idempotency because a process can stop after an external side effect but before its completion record is committed.
 - Each step audit event includes a SHA-256 digest of its stored result, allowing consumers to verify that the event refers to the same result data.
 - State changes and their corresponding audit events are committed in the same SQLite transaction.
 - Handler failures are recorded as failed steps and failed runs.
