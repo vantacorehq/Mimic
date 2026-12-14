@@ -50,10 +50,14 @@ def _references(value: Any) -> list[tuple[str, str]]:
     if isinstance(value, dict):
         if "$ref" in value:
             if len(value) != 1 or not isinstance(value["$ref"], str):
-                raise WorkflowError("a result reference must be an object containing only a string $ref")
+                raise WorkflowError(
+                    "a result reference must be an object containing only a string $ref"
+                )
             reference = value["$ref"]
             source, separator, path = reference.partition(".")
-            if not source or (separator and (not path or any(not part for part in path.split(".")))):
+            if not source or (
+                separator and (not path or any(not part for part in path.split(".")))
+            ):
                 raise WorkflowError(f"invalid result reference: {reference!r}")
             found.append((source, path if separator else ""))
         else:
