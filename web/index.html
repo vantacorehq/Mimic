@@ -39,22 +39,32 @@
   "version": "1",
   "steps": [
     {
-      "id": "capture",
-      "action": "echo",
-      "input": { "message": "New order received" }
+      "id": "intake",
+      "action": "order_intake",
+      "input": {
+        "order_id": "VC-2048",
+        "customer_id": "customer-17",
+        "items": [
+          { "sku": "KEYBOARD", "quantity": 1 },
+          { "sku": "MOUSE", "quantity": 2 }
+        ]
+      }
     },
     {
-      "id": "review",
-      "action": "manual_task",
-      "depends_on": ["capture"],
+      "id": "reserve",
+      "action": "inventory_reservation",
+      "depends_on": ["intake"],
       "requires_approval": true,
-      "input": { "task": "Review order before fulfillment" }
+      "input": { "order": { "$ref": "intake" } }
     },
     {
-      "id": "release",
-      "action": "echo",
-      "depends_on": ["review"],
-      "input": { "message": "Order cleared for fulfillment" }
+      "id": "fulfillment",
+      "action": "fulfillment_manifest",
+      "depends_on": ["reserve"],
+      "input": {
+        "order": { "$ref": "intake" },
+        "reservation": { "$ref": "reserve" }
+      }
     }
   ]
 }</textarea>
