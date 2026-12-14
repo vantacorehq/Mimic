@@ -88,3 +88,24 @@ def test_inventory_agent_rejects_shortage_without_partial_reservation(tmp_path):
         "step.failed",
         "run.failed",
     ]
+
+def test_inventory_agent_aggregates_duplicate_sku_lines(tmp_path):
+    inventory = {"MOUSE": 5}
+    runtime = Runtime(Store(str(tmp_path / "duplicate-sku.sqlite3")))
+    register_order_agents(runtime, inventory)
+    order = {
+        "order_id": "VC-2049",
+        "customer_id": "customer-18",
+        "items": [
+            {"sku": "MOUSE", "quantity": 1},
+            {"sku": "MOUSE", "quantity": 2},
+        ],
+    }
+
+    paused = runtime.create_run(order_workflow(order), "execute")
+    completed = runtime.approve(paused["id"], "reserve", "warehouse-operator")
+
+    assert completed["status"] == "completed"
+    reservation = completed["steps"][1]["result"]["reservation"]
+    assert reservation == [{"sku": "MOUSE", "quantity": 3}]
+    assert inventory == {"MOUSE": 2}
