@@ -89,11 +89,14 @@ The sample order `VC-2048` contains one keyboard and two mice. The executable in
 
 ```text
 run.created
+step.started            intake
 step.completed          intake
 step.awaiting_approval  reserve
 run.awaiting_approval
 step.approved           warehouse-operator
+step.started            reserve
 step.completed          reserve
+step.started            fulfillment
 step.completed          fulfillment
 run.completed
 ```
@@ -147,7 +150,8 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000) for the operations workspace
 | `POST /runs` | Create a simulation or execution run. Supports `Idempotency-Key`. |
 | `GET /runs/{run_id}` | Read workflow and step state. |
 | `POST /runs/{run_id}/approve` | Record an approval and resume an approval-gated execution. |
-| `POST /runs/{run_id}/resume` | Recover an interrupted execution while skipping steps already marked completed. |
+| `POST /runs/{run_id}/resume` | Resume an interrupted execution while skipping completed steps and refusing unresolved in-flight actions. |
+| `POST /runs/{run_id}/steps/retry` | Explicitly authorize retry of an interrupted step after external effects have been reconciled. |
 | `GET /runs/{run_id}/events` | Read the ordered audit trail, including predecessor and event hashes. |
 | `GET /runs/{run_id}/audit/verify` | Verify the per-run audit hash chain and return its head hash. |
 
@@ -163,7 +167,10 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000) for the operations workspace
 - Approval records survive process restarts and are included in the audit trail.
 - Run creation supports idempotency keys and rejects key reuse with a different workflow.
 - Inventory reservations run in a SQLite `BEGIN IMMEDIATE` transaction, reject shortages before changing any SKU, persist across process restarts, and are idempotent by order ID.
-- Interrupted runs can be resumed; already completed steps are not replayed. External action handlers still need their own idempotency because a process can stop after an external side effect but before its completion record is committed.
+- Each action step is atomically claimed in SQLite and audited as `step.started` before its handler is invoked. Competing Runtime instances cannot both claim the same pending step.
+- A process crash after a claim leaves the step in `running`; normal resume fails closed instead of blindly replaying a potentially completed external side effect.
+- Operators can authorize a retry through `POST /runs/{run_id}/steps/retry` only with a reason and explicit confirmation that the previous external attempt has been reconciled. The authorization itself is audited.
+- Completed steps are never replayed during resume. External handlers should still use provider-side idempotency keys where available; local claims cannot provide exactly-once guarantees for arbitrary remote side effects.
 - Every run has a per-run SHA-256 hash chain: each event commits to its canonical payload, timestamp, sequence, and predecessor hash. `GET /runs/{run_id}/audit/verify` verifies the complete chain and returns its head hash.
 - SQLite rejects direct updates and deletes of audit events. Existing databases are migrated and their historical events are backfilled into a verifiable chain.
 - State changes and their corresponding audit events are committed in the same SQLite transaction.
