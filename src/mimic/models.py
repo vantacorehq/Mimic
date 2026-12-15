@@ -4,7 +4,7 @@ import json
 import math
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 MAX_STEP_INPUT_BYTES = 32 * 1024
@@ -77,15 +77,16 @@ class WorkflowDefinition(BaseModel):
     version: str = Field(min_length=1, max_length=40)
     steps: list[StepDefinition] = Field(min_length=1, max_length=250)
 
-    @model_validator(mode="after")
-    def bounded_total_input(self) -> WorkflowDefinition:
+    @field_validator("steps")
+    @classmethod
+    def bounded_total_input(cls, value: list[StepDefinition]) -> list[StepDefinition]:
         total = sum(
             len(json.dumps(step.input, ensure_ascii=False, allow_nan=False).encode("utf-8"))
-            for step in self.steps
+            for step in value
         )
         if total > MAX_WORKFLOW_INPUT_BYTES:
             raise ValueError("workflow inputs exceed 128 KiB in total")
-        return self
+        return value
 
 
 class RunRequest(BaseModel):
