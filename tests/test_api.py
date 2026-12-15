@@ -233,3 +233,74 @@ def test_audit_event_page_rejects_invalid_bounds_and_unknown_run():
     assert invalid_cursor.status_code == 422
     missing = client.get("/runs/missing/events/page")
     assert missing.status_code == 404
+
+
+def test_audit_export_is_verified_and_jsonl_parseable(tmp_path, monkeypatch):
+    import json
+
+    runtime = Runtime(Store(str(tmp_path / "audit-export.sqlite3")))
+    runtime.register_action("echo", lambda payload: {"ok": True})
+    monkeypatch.setattr(api, "runtime", runtime)
+    client = TestClient(api.app)
+    created = client.post(
+        "/runs",
+        json={
+            "mode": "execute",
+            "workflow": {
+                "name": "audit-export",
+                "version": "1",
+                "steps": [{"id": "step", "action": "echo"}],
+            },
+        },
+    )
+    run_id = created.json()["id"]
+
+    response = client.get(f"/runs/{run_id}/audit/export")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("application/x-ndjson")
+    assert "attachment;" in response.headers["content-disposition"]
+    records = [json.loads(line) for line in response.text.splitlines()]
+    assert records[0]["format"] == "mimic-audit-v1"
+    assert records[0]["run_id"] == run_id
+    assert records[0]["verification"]["valid"] is True
+    assert [record["type"] for record in records[1:]] == [
+        event["type"] for event in runtime.store.events(run_id)
+    ]
+
+
+def test_audit_export_refuses_tampered_chain(tmp_path, monkeypatch):
+    import sqlite3
+
+    path = str(tmp_path / "tampered-export.sqlite3")
+    runtime = Runtime(Store(path))
+    runtime.register_action("echo", lambda payload: {"ok": True})
+    monkeypatch.setattr(api, "runtime", runtime)
+    client = TestClient(api.app)
+    created = client.post(
+        "/runs",
+        json={
+            "mode": "execute",
+            "workflow": {
+                "name": "tampered-export",
+                "version": "1",
+                "steps": [{"id": "step", "action": "echo"}],
+            },
+        },
+    )
+    run_id = created.json()["id"]
+
+    with sqlite3.connect(path) as db:
+        db.execute("DROP TRIGGER events_no_update")
+        db.execute(
+            "UPDATE events SET payload_json = ? WHERE run_id = ? AND event_type = 'run.created'",
+            ('{"mode":"execute","tampered":true}', run_id),
+        )
+
+    response = client.get(f"/runs/{run_id}/audit/export")
+    assert response.status_code == 409
+    assert response.json()["detail"] == "audit chain verification failed"
+
+
+def test_audit_export_returns_404_for_unknown_run():
+    response = TestClient(api.app).get("/runs/not-a-run/audit/export")
+    assert response.status_code == 404
