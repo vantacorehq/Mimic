@@ -28,6 +28,8 @@ MIMIC turns repeatable business procedures into controlled, observable workflows
   <a href="docs/architecture.md">Architecture</a>
   &nbsp;·&nbsp;
   <a href="docs/security.md">Security model</a>
+  &nbsp;·&nbsp;
+  <a href="docs/operations.md">Operations runbook</a>
 </p>
 
 ## Architecture at a glance
