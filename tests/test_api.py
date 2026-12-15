@@ -137,7 +137,6 @@ def test_audit_verification_endpoint_returns_404_for_unknown_run():
     assert response.status_code == 404
 
 
-
 def test_retry_endpoint_requires_reconciliation_confirmation(tmp_path, monkeypatch):
     runtime = Runtime(Store(str(tmp_path / "retry-api.sqlite3")))
     runtime.register_action("echo", lambda payload: {"ok": True})
