@@ -18,7 +18,8 @@
 MIMIC turns repeatable business procedures into controlled, observable workflows. Define the process, validate its dependency graph, simulate it without side effects, then execute registered specialist agents behind explicit approval gates. Every state transition is stored with its audit event.
 
 <p align="center">
-  <img src="docs/media/console-preview.gif" width="100%" alt="MIMIC operations workspace preview">
+  <img src="docs/media/console-preview.gif" width="49%" alt="MIMIC workflow execution animation">
+  <img src="docs/media/audit-trace.gif" width="49%" alt="MIMIC audit event timeline animation">
 </p>
 
 <p align="center">
