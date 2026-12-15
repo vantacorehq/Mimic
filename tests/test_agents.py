@@ -58,7 +58,7 @@ def test_order_agents_run_from_intake_through_approval_to_audit(tmp_path):
         "step.completed",
         "run.completed",
     ]
-    assert [event["sequence"] for event in events] == list(range(1, 11))
+    assert [event["sequence"] for event in events] == list(range(1, 12))
 
 
 def test_order_simulation_does_not_call_agents_or_reserve_inventory(tmp_path):
