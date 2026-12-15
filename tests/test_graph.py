@@ -109,7 +109,6 @@ def test_malformed_result_reference_is_rejected():
     with pytest.raises(WorkflowError, match="invalid result reference"):
         validate_result_references(workflow)
 
-
 def test_step_input_rejects_non_finite_numbers():
     with pytest.raises(ValueError, match="finite"):
         make_workflow(
