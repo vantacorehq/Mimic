@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 
 from mimic import api
+from mimic.models import WorkflowDefinition
 from mimic.runtime import Runtime
 from mimic.store import Store
 
