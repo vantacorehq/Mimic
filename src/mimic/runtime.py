@@ -321,9 +321,7 @@ class Runtime:
                 raise KeyError(run_id)
             if run["mode"] != "execute" or run["status"] != "running":
                 raise WorkflowError("only interrupted running executions can be recovered")
-            step = next(
-                (item for item in run["steps"] if item["step_id"] == step_id), None
-            )
+            step = next((item for item in run["steps"] if item["step_id"] == step_id), None)
             if step is None:
                 raise WorkflowError("step does not exist in this run")
             try:
