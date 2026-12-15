@@ -26,6 +26,8 @@ flowchart LR
 9. State changes and their corresponding audit events are written in the same SQLite transaction.
 9. Inventory reservations use a separate SQLite write transaction that checks every requested SKU before decrementing any balance; stock persists across service restarts.
 10. Step audit events include a SHA-256 digest of the serialized result.
+11. Every run's audit events form a SHA-256 hash chain. Each event includes the previous hash, and the verifier recomputes every link from the stored canonical event data.
+12. SQLite triggers reject direct event updates and deletes; startup migrates legacy event tables and backfills their hashes.
 
 ## Extension point
 
