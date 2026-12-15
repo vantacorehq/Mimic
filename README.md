@@ -148,7 +148,8 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000) for the operations workspace
 | `GET /runs/{run_id}` | Read workflow and step state. |
 | `POST /runs/{run_id}/approve` | Record an approval and resume an approval-gated execution. |
 | `POST /runs/{run_id}/resume` | Recover an interrupted execution while skipping steps already marked completed. |
-| `GET /runs/{run_id}/events` | Read the ordered audit trail. |
+| `GET /runs/{run_id}/events` | Read the ordered audit trail, including predecessor and event hashes. |
+| `GET /runs/{run_id}/audit/verify` | Verify the per-run audit hash chain and return its head hash. |
 
 ## Engineering guarantees
 
@@ -163,7 +164,8 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000) for the operations workspace
 - Run creation supports idempotency keys and rejects key reuse with a different workflow.
 - Inventory reservations run in a SQLite `BEGIN IMMEDIATE` transaction, reject shortages before changing any SKU, persist across process restarts, and are idempotent by order ID.
 - Interrupted runs can be resumed; already completed steps are not replayed. External action handlers still need their own idempotency because a process can stop after an external side effect but before its completion record is committed.
-- Each step audit event includes a SHA-256 digest of its stored result, allowing consumers to verify that the event refers to the same result data.
+- Every run has a per-run SHA-256 hash chain: each event commits to its canonical payload, timestamp, sequence, and predecessor hash. `GET /runs/{run_id}/audit/verify` verifies the complete chain and returns its head hash.
+- SQLite rejects direct updates and deletes of audit events. Existing databases are migrated and their historical events are backfilled into a verifiable chain.
 - State changes and their corresponding audit events are committed in the same SQLite transaction.
 - Handler failures are recorded as failed steps and failed runs.
 - The CI matrix runs Ruff, pytest, and wheel-content checks on Python 3.11, 3.12, and 3.13.
