@@ -22,12 +22,15 @@ flowchart LR
 5. Execution invokes only registered handlers in deterministic topological order. Downstream inputs can use `{"$ref":"step_id.path.to.value"}` to consume a completed dependency's JSON result.
 6. DESIGN rejects references to unknown steps or steps outside the consumer's transitive dependency set; EXECUTE rejects missing result paths before invoking the consuming handler.
 7. Approval gates persist a pause and resume only after explicit approval.
-8. Interrupted runs can be resumed from persisted state; completed steps are skipped.
-9. State changes and their corresponding audit events are written in the same SQLite transaction.
-9. Inventory reservations use a separate SQLite write transaction that checks every requested SKU before decrementing any balance; stock persists across service restarts.
-10. Step audit events include a SHA-256 digest of the serialized result.
-11. Every run's audit events form a SHA-256 hash chain. Each event includes the previous hash, and the verifier recomputes every link from the stored canonical event data.
-12. SQLite triggers reject direct event updates and deletes; startup migrates legacy event tables and backfills their hashes.
+8. Before invoking a handler, the runtime atomically claims its step in SQLite and commits a `step.started` audit event.
+9. The claim uses a conditional state transition, so two Runtime instances sharing the database cannot both dispatch the same pending step.
+10. If a process stops after claiming a step, resume fails closed on the unresolved `running` state. An operator must reconcile the external system and explicitly authorize a retry; that authorization is audited.
+11. Completed steps are skipped during recovery. Provider-side idempotency keys remain necessary for reliable remote side effects because a local database cannot guarantee exactly-once execution across a network boundary.
+12. State changes and their corresponding audit events are written in the same SQLite transaction.
+13. Inventory reservations use a separate SQLite write transaction that checks every requested SKU before decrementing any balance; stock persists across service restarts.
+14. Step audit events include a SHA-256 digest of the serialized result.
+15. Every run's audit events form a SHA-256 hash chain. Each event includes the previous hash, and the verifier recomputes every link from the stored canonical event data.
+16. SQLite triggers reject direct event updates and deletes; startup migrates legacy event tables and backfills their hashes.
 
 ## Extension point
 
