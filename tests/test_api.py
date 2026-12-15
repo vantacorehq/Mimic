@@ -134,3 +134,47 @@ def test_audit_verification_endpoint_returns_chain_status(tmp_path, monkeypatch)
 def test_audit_verification_endpoint_returns_404_for_unknown_run():
     response = TestClient(api.app).get("/runs/not-a-run/audit/verify")
     assert response.status_code == 404
+
+
+
+def test_retry_endpoint_requires_reconciliation_confirmation(tmp_path, monkeypatch):
+    runtime = Runtime(Store(str(tmp_path / "retry-api.sqlite3")))
+    runtime.register_action("echo", lambda payload: {"ok": True})
+    monkeypatch.setattr(api, "runtime", runtime)
+    original_continue = runtime._continue
+
+    def interrupt(run_id):
+        runtime.store.claim_step(run_id, "step", "2026-12-15T00:00:00+00:00")
+
+    runtime._continue = interrupt
+    created = runtime.create_run(
+        WorkflowDefinition(
+            name="retry-api",
+            version="1",
+            steps=[{"id": "step", "action": "echo"}],
+        ),
+        "execute",
+    )
+    runtime._continue = original_continue
+    client = TestClient(api.app)
+
+    rejected = client.post(
+        f"/runs/{created['id']}/steps/retry",
+        json={
+            "step_id": "step",
+            "reason": "Operator has not reconciled the previous attempt",
+            "confirmed_no_effect": False,
+        },
+    )
+    assert rejected.status_code == 409
+
+    accepted = client.post(
+        f"/runs/{created['id']}/steps/retry",
+        json={
+            "step_id": "step",
+            "reason": "Provider checked; previous attempt had no effect",
+            "confirmed_no_effect": True,
+        },
+    )
+    assert accepted.status_code == 200
+    assert accepted.json()["status"] == "completed"
