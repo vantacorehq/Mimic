@@ -6,7 +6,6 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-
 MAX_STEP_INPUT_BYTES = 32 * 1024
 MAX_WORKFLOW_INPUT_BYTES = 128 * 1024
 MAX_INPUT_DEPTH = 12
