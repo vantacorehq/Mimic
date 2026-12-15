@@ -94,7 +94,7 @@ def test_audit_chain_verifies_and_links_every_event(tmp_path):
     )
 
     events = store.events(run["id"])
-    assert len(events) == 3
+    assert len(events) == 4
     assert events[0]["previous_hash"] == ""
     assert events[1]["previous_hash"] == events[0]["event_hash"]
     assert events[2]["previous_hash"] == events[1]["event_hash"]
