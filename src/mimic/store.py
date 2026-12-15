@@ -174,9 +174,7 @@ class Store:
             (run_id,),
         ).fetchone()
         previous_hash = previous["event_hash"] if previous else ""
-        sequence = db.execute(
-            "SELECT COALESCE(MAX(sequence), 0) + 1 FROM events"
-        ).fetchone()[0]
+        sequence = db.execute("SELECT COALESCE(MAX(sequence), 0) + 1 FROM events").fetchone()[0]
         event_hash = cls._hash_event(
             sequence, run_id, event_type, payload_json, created_at, previous_hash
         )
