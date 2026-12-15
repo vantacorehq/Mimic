@@ -42,3 +42,10 @@ class ApprovalRequest(BaseModel):
 
     step_id: str = Field(min_length=1, max_length=80)
     approved_by: str = Field(min_length=1, max_length=120)
+
+
+
+class RetryStepRequest(BaseModel):
+    step_id: str = Field(min_length=1, max_length=120)
+    reason: str = Field(min_length=8, max_length=1000)
+    confirmed_no_effect: bool
