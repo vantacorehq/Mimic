@@ -459,9 +459,7 @@ class Store:
                 is not None
             )
 
-    def events_page(
-        self, run_id: str, limit: int = 100, after_sequence: int = 0
-    ) -> dict[str, Any]:
+    def events_page(self, run_id: str, limit: int = 100, after_sequence: int = 0) -> dict[str, Any]:
         """Read a bounded audit page using the last sequence as an opaque cursor."""
         if not 1 <= limit <= 500:
             raise ValueError("event page limit must be between 1 and 500")
