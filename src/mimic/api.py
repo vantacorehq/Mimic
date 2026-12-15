@@ -136,7 +136,7 @@ def verify_audit(run_id: str) -> dict[str, Any]:
 def export_audit(run_id: str) -> PlainTextResponse:
     if runtime.store.get_run(run_id) is None:
         raise HTTPException(status_code=404, detail="run not found")
-    verification = runtime.store.verify_audit_chain(run_id)
+    verification, events = runtime.store.audit_export_snapshot(run_id)
     if not verification["valid"]:
         raise HTTPException(status_code=409, detail="audit chain verification failed")
     records = [
@@ -145,7 +145,7 @@ def export_audit(run_id: str) -> PlainTextResponse:
             "run_id": run_id,
             "verification": verification,
         },
-        *runtime.store.events(run_id),
+        *events,
     ]
     content = (
         "\n".join(
