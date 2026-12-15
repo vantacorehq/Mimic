@@ -149,3 +149,14 @@ def test_step_input_accepts_normal_json_payloads():
         ]
     )
     assert workflow.steps[0].input["customer"]["id"] == "C-104"
+
+
+
+def test_step_input_rejects_excessive_value_count():
+    with pytest.raises(ValueError, match="maximum number of values"):
+        make_workflow([{"id": "step", "action": "echo", "input": {"values": list(range(5001))}}])
+
+
+def test_step_input_size_limit_counts_utf8_bytes():
+    with pytest.raises(ValueError, match="32 KiB"):
+        make_workflow([{"id": "step", "action": "echo", "input": {"text": "é" * 17000}}])
