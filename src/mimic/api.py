@@ -15,11 +15,76 @@ from mimic.models import ApprovalRequest, RetryStepRequest, RunRequest, Workflow
 from mimic.runtime import Runtime
 from mimic.store import Store
 
+MAX_REQUEST_BODY_BYTES = 1024 * 1024
+
+
+class RequestBodyLimitMiddleware:
+    def __init__(self, application, max_bytes: int = MAX_REQUEST_BODY_BYTES):
+        self.application = application
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] not in {"POST", "PUT", "PATCH"}:
+            await self.application(scope, receive, send)
+            return
+
+        headers = dict(scope.get("headers", []))
+        content_length = headers.get(b"content-length")
+        if content_length is not None:
+            try:
+                declared_length = int(content_length)
+            except ValueError:
+                declared_length = 0
+            if declared_length > self.max_bytes:
+                await self._reject(send)
+                return
+
+        body = bytearray()
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            if message["type"] != "http.request":
+                continue
+            body.extend(message.get("body", b""))
+            if len(body) > self.max_bytes:
+                await self._reject(send)
+                return
+            if not message.get("more_body", False):
+                break
+
+        delivered = False
+
+        async def replay_body():
+            nonlocal delivered
+            if delivered:
+                return {"type": "http.disconnect"}
+            delivered = True
+            return {"type": "http.request", "body": bytes(body), "more_body": False}
+
+        await self.application(scope, replay_body, send)
+
+    async def _reject(self, send):
+        payload = b'{"detail":"request body exceeds 1 MiB"}'
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 413,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(payload)).encode("ascii")),
+                ],
+            }
+        )
+        await send({"type": "http.response.body", "body": payload})
+
+
 app = FastAPI(
     title="MIMIC",
     version="0.1.0",
     description="Controlled business workflow simulation and execution.",
 )
+app.add_middleware(RequestBodyLimitMiddleware)
 store = Store(os.environ.get("MIMIC_DB", "mimic.db"))
 store.initialize_inventory({"KEYBOARD": 100, "MOUSE": 250})
 runtime = Runtime(store)
