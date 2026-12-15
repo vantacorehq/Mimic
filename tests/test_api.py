@@ -105,3 +105,33 @@ def test_inventory_endpoint_returns_persisted_stock():
     assert response.status_code == 200
     assert response.json()["items"]["KEYBOARD"] >= 0
     assert response.json()["items"]["MOUSE"] >= 0
+
+
+
+def test_audit_verification_endpoint_returns_chain_status(tmp_path, monkeypatch):
+    runtime = Runtime(Store(str(tmp_path / "audit-api.sqlite3")))
+    runtime.register_action("echo", lambda payload: {"ok": True})
+    monkeypatch.setattr(api, "runtime", runtime)
+    client = TestClient(api.app)
+    created = client.post(
+        "/runs",
+        json={
+            "mode": "execute",
+            "workflow": {
+                "name": "audit-api",
+                "version": "1",
+                "steps": [{"id": "step", "action": "echo"}],
+            },
+        },
+    )
+    run_id = created.json()["id"]
+
+    response = client.get(f"/runs/{run_id}/audit/verify")
+    assert response.status_code == 200
+    assert response.json()["valid"] is True
+    assert response.json()["event_count"] == 3
+
+
+def test_audit_verification_endpoint_returns_404_for_unknown_run():
+    response = TestClient(api.app).get("/runs/not-a-run/audit/verify")
+    assert response.status_code == 404
