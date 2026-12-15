@@ -297,3 +297,26 @@ def test_health_check_reports_missing_schema_as_degraded(tmp_path):
         "database": "error",
         "integrity": "ok",
     }
+
+
+
+def test_concurrent_inventory_reservations_cannot_oversell(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    path = str(tmp_path / "concurrent-inventory.sqlite3")
+    Store(path).initialize_inventory({"MOUSE": 10})
+
+    def reserve(key: str) -> str:
+        store = Store(path)
+        try:
+            store.reserve_inventory({"MOUSE": 7}, key)
+            return "reserved"
+        except ValueError as exc:
+            assert "insufficient inventory" in str(exc)
+            return "rejected"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(reserve, ["order-A", "order-B"]))
+
+    assert sorted(outcomes) == ["rejected", "reserved"]
+    assert Store(path).inventory_snapshot() == {"MOUSE": 3}
