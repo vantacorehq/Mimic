@@ -241,16 +241,32 @@ class Runtime:
                     if item["status"] == "completed" and item["result"] is not None
                 }
                 action_input = self._resolve_references(step.input, completed_results)
-                if not self.store.claim_step(run_id, step_id, timestamp()):
-                    latest = self.store.get_run(run_id)
-                    latest_step = next(
-                        item for item in latest["steps"] if item["step_id"] == step_id
-                    )
-                    if latest_step["status"] == "completed":
-                        continue
-                    raise WorkflowError(
-                        f"step {step_id!r} is already claimed by another execution worker"
-                    )
+            except Exception as exc:
+                self.store.set_step_status(
+                    run_id,
+                    step_id,
+                    "failed",
+                    {"error_type": type(exc).__name__, "message": str(exc)},
+                    "step.failed",
+                    timestamp(),
+                )
+                self.store.set_run_status(
+                    run_id, "failed", "run.failed", {"step_id": step_id}, timestamp()
+                )
+                return
+
+            if not self.store.claim_step(run_id, step_id, timestamp()):
+                latest = self.store.get_run(run_id)
+                latest_step = next(
+                    item for item in latest["steps"] if item["step_id"] == step_id
+                )
+                if latest_step["status"] == "completed":
+                    continue
+                raise WorkflowError(
+                    f"step {step_id!r} is already claimed by another execution worker"
+                )
+
+            try:
                 output = self.actions[step.action](action_input)
                 if not isinstance(output, dict):
                     raise TypeError("action handlers must return a dictionary")
