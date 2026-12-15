@@ -257,9 +257,7 @@ class Runtime:
 
             if not self.store.claim_step(run_id, step_id, timestamp()):
                 latest = self.store.get_run(run_id)
-                latest_step = next(
-                    item for item in latest["steps"] if item["step_id"] == step_id
-                )
+                latest_step = next(item for item in latest["steps"] if item["step_id"] == step_id)
                 if latest_step["status"] == "completed":
                     continue
                 raise WorkflowError(
