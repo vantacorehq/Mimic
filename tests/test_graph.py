@@ -110,10 +110,11 @@ def test_malformed_result_reference_is_rejected():
         validate_result_references(workflow)
 
 
-
 def test_step_input_rejects_non_finite_numbers():
     with pytest.raises(ValueError, match="finite"):
-        make_workflow([{"id": "step", "action": "echo", "input": {"value": float("nan")}}])
+        make_workflow(
+            [{"id": "step", "action": "echo", "input": {"value": float("nan")}}]
+        )
 
 
 def test_step_input_rejects_excessive_nesting():
@@ -126,7 +127,9 @@ def test_step_input_rejects_excessive_nesting():
 
 def test_step_input_rejects_oversized_payload():
     with pytest.raises(ValueError, match="32 KiB"):
-        make_workflow([{"id": "step", "action": "echo", "input": {"data": "x" * 33000}}])
+        make_workflow(
+            [{"id": "step", "action": "echo", "input": {"data": "x" * 33000}}]
+        )
 
 
 def test_workflow_rejects_oversized_aggregate_inputs():
@@ -144,19 +147,31 @@ def test_step_input_accepts_normal_json_payloads():
             {
                 "id": "step",
                 "action": "echo",
-                "input": {"customer": {"id": "C-104", "active": True}, "items": [1, 2, 3]},
+                "input": {
+                    "customer": {"id": "C-104", "active": True},
+                    "items": [1, 2, 3],
+                },
             }
         ]
     )
     assert workflow.steps[0].input["customer"]["id"] == "C-104"
 
 
-
 def test_step_input_rejects_excessive_value_count():
     with pytest.raises(ValueError, match="maximum number of values"):
-        make_workflow([{"id": "step", "action": "echo", "input": {"values": list(range(5001))}}])
+        make_workflow(
+            [
+                {
+                    "id": "step",
+                    "action": "echo",
+                    "input": {"values": list(range(5001))},
+                }
+            ]
+        )
 
 
 def test_step_input_size_limit_counts_utf8_bytes():
     with pytest.raises(ValueError, match="32 KiB"):
-        make_workflow([{"id": "step", "action": "echo", "input": {"text": "é" * 17000}}])
+        make_workflow(
+            [{"id": "step", "action": "echo", "input": {"text": "é" * 17000}}]
+        )
