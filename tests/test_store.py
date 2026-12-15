@@ -1,3 +1,7 @@
+import pytest
+
+from mimic.models import WorkflowDefinition
+from mimic.runtime import Runtime
 from mimic.store import Store
 
 
@@ -78,9 +82,6 @@ def test_inventory_reservation_key_rejects_changed_request(tmp_path):
 
 
 def test_audit_chain_verifies_and_links_every_event(tmp_path):
-    from mimic.runtime import Runtime
-    from mimic.models import WorkflowDefinition
-
     store = Store(str(tmp_path / "audit-chain.sqlite3"))
     runtime = Runtime(store)
     runtime.register_action("echo", lambda payload: {"echo": payload})
