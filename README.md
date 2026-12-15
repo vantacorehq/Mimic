@@ -145,6 +145,7 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000) for the operations workspace
 | Endpoint | Purpose |
 |---|---|
 | `GET /health` | Service health. |
+| `GET /ready` | Database connectivity, required schema, and SQLite quick integrity check; returns HTTP 503 when storage is degraded. |
 | `GET /inventory` | Read current persistent SKU balances. |
 | `POST /design/validate` | Validate a workflow and return its execution plan without creating a run or invoking handlers. |
 | `POST /runs` | Create a simulation or execution run. Supports `Idempotency-Key`. |
@@ -179,6 +180,7 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000) for the operations workspace
 - SQLite rejects direct updates and deletes of audit events. Existing databases are migrated and their historical events are backfilled into a verifiable chain.
 - State changes and their corresponding audit events are committed in the same SQLite transaction.
 - Handler failures are recorded as failed steps and failed runs.
+- `/health` reports process liveness; `/ready` checks SQLite connectivity, required tables, and `PRAGMA quick_check(1)` before reporting readiness.
 - The CI matrix runs Ruff, pytest, and wheel-content checks on Python 3.11, 3.12, and 3.13.
 
 ## Extension model
