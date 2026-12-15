@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from mimic.agents import register_order_agents
 from mimic.graph import WorkflowError
-from mimic.models import ApprovalRequest, RunRequest, WorkflowDefinition
+from mimic.models import ApprovalRequest, RetryStepRequest, RunRequest, WorkflowDefinition
 from mimic.runtime import Runtime
 from mimic.store import Store
 
@@ -75,6 +75,21 @@ def get_run(run_id: str) -> dict[str, Any]:
 def resume(run_id: str) -> dict[str, Any]:
     try:
         return runtime.resume(run_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="run not found") from exc
+    except WorkflowError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/runs/{run_id}/steps/retry")
+def retry_interrupted_step(run_id: str, request: RetryStepRequest) -> dict[str, Any]:
+    try:
+        return runtime.retry_interrupted_step(
+            run_id,
+            request.step_id,
+            request.reason,
+            request.confirmed_no_effect,
+        )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="run not found") from exc
     except WorkflowError as exc:
