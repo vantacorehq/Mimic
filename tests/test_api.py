@@ -178,3 +178,58 @@ def test_retry_endpoint_requires_reconciliation_confirmation(tmp_path, monkeypat
     )
     assert accepted.status_code == 200
     assert accepted.json()["status"] == "completed"
+
+
+def test_audit_event_pages_are_bounded_and_cursor_ordered(tmp_path, monkeypatch):
+    runtime = Runtime(Store(str(tmp_path / "event-pages.sqlite3")))
+    runtime.register_action("echo", lambda payload: {"ok": True})
+    monkeypatch.setattr(api, "runtime", runtime)
+    client = TestClient(api.app)
+    created = client.post(
+        "/runs",
+        json={
+            "mode": "execute",
+            "workflow": {
+                "name": "event-pagination",
+                "version": "1",
+                "steps": [
+                    {"id": "first", "action": "echo"},
+                    {"id": "second", "action": "echo"},
+                ],
+            },
+        },
+    )
+    assert created.status_code == 201
+    run_id = created.json()["id"]
+
+    first = client.get(f"/runs/{run_id}/events/page", params={"limit": 3})
+    assert first.status_code == 200
+    first_page = first.json()
+    assert len(first_page["events"]) == 3
+    assert first_page["has_more"] is True
+    assert first_page["next_cursor"] == first_page["events"][-1]["sequence"]
+
+    second = client.get(
+        f"/runs/{run_id}/events/page",
+        params={"limit": 3, "after_sequence": first_page["next_cursor"]},
+    )
+    assert second.status_code == 200
+    second_page = second.json()
+    assert second_page["has_more"] is False
+    assert second_page["next_cursor"] is None
+
+    combined = first_page["events"] + second_page["events"]
+    assert [event["sequence"] for event in combined] == sorted(
+        event["sequence"] for event in combined
+    )
+    assert len(combined) == len(runtime.store.events(run_id))
+
+
+def test_audit_event_page_rejects_invalid_bounds_and_unknown_run():
+    client = TestClient(api.app)
+    invalid_limit = client.get("/runs/missing/events/page", params={"limit": 501})
+    assert invalid_limit.status_code == 422
+    invalid_cursor = client.get("/runs/missing/events/page", params={"after_sequence": -1})
+    assert invalid_cursor.status_code == 422
+    missing = client.get("/runs/missing/events/page")
+    assert missing.status_code == 404
