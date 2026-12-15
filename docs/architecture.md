@@ -32,6 +32,7 @@ flowchart LR
 15. Every run's audit events form a SHA-256 hash chain. Each event includes the previous hash, and the verifier recomputes every link from the stored canonical event data.
 16. SQLite triggers reject direct event updates and deletes; startup migrates legacy event tables and backfills their hashes.
 17. Audit consumers can read bounded pages ordered by event sequence. The continuation cursor is the last returned sequence, and the page query fetches one extra row to determine whether more events remain.
+18. Audit export verifies the hash chain and reads its event records inside one SQLite read transaction, keeping the verification metadata and JSONL payload on the same consistent snapshot.
 
 ## Extension point
 
