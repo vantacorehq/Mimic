@@ -174,7 +174,7 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000) for the operations workspace
 - Operators can authorize a retry through `POST /runs/{run_id}/steps/retry` only with a reason and explicit confirmation that the previous external attempt has been reconciled. The authorization itself is audited.
 - Completed steps are never replayed during resume. External handlers should still use provider-side idempotency keys where available; local claims cannot provide exactly-once guarantees for arbitrary remote side effects.
 - Audit history supports bounded cursor pagination; each page preserves global event sequence order and returns a continuation cursor only when more events remain.
-- Audit exports use versioned JSONL and are rejected if the complete hash chain fails verification.
+- Audit exports use versioned JSONL and are rejected if the complete hash chain fails verification. Verification and event retrieval share one SQLite read snapshot, so the archive metadata and exported records cannot describe different points in time.
 - Every run has a per-run SHA-256 hash chain: each event commits to its canonical payload, timestamp, sequence, and predecessor hash. `GET /runs/{run_id}/audit/verify` verifies the complete chain and returns its head hash.
 - SQLite rejects direct updates and deletes of audit events. Existing databases are migrated and their historical events are backfilled into a verifiable chain.
 - State changes and their corresponding audit events are committed in the same SQLite transaction.
