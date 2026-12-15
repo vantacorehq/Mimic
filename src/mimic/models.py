@@ -30,9 +30,13 @@ def _validate_json_value(value: Any) -> None:
                 raise ValueError("step input numbers must be finite")
             continue
         if isinstance(current, list):
+            if visited + len(current) > MAX_INPUT_NODES:
+                raise ValueError("step input exceeds the maximum number of values")
             stack.extend((item, depth + 1) for item in current)
             continue
         if isinstance(current, dict):
+            if visited + len(current) > MAX_INPUT_NODES:
+                raise ValueError("step input exceeds the maximum number of values")
             for key, item in current.items():
                 if not isinstance(key, str) or len(key) > 128:
                     raise ValueError("step input object keys must be strings up to 128 characters")
