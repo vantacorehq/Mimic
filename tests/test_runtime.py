@@ -279,7 +279,6 @@ def test_resume_rejects_approval_waiting_and_completed_runs(runtime):
         runtime.resume(completed["id"])
 
 
-
 def test_step_claim_is_atomic_across_runtime_instances(tmp_path):
     path = str(tmp_path / "shared-workers.sqlite3")
     first_store = Store(path)
