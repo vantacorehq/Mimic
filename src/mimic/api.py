@@ -40,6 +40,14 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.get("/ready")
+def readiness() -> dict[str, str]:
+    result = runtime.store.health_check()
+    if result["status"] != "ok":
+        raise HTTPException(status_code=503, detail=result)
+    return result
+
+
 @app.get("/inventory")
 def get_inventory() -> dict[str, dict[str, int]]:
     return {"items": runtime.store.inventory_snapshot()}
