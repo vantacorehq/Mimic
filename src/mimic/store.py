@@ -511,6 +511,65 @@ class Store:
                 for row in rows
             ]
 
+    def audit_export_snapshot(self, run_id: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        """Verify and read an audit archive from one consistent SQLite snapshot."""
+        with self._connect() as db:
+            db.execute("BEGIN")
+            rows = db.execute(
+                "SELECT sequence, run_id, event_type, payload_json, created_at, "
+                "previous_hash, event_hash FROM events WHERE run_id = ? ORDER BY sequence",
+                (run_id,),
+            ).fetchall()
+
+            previous_hash = ""
+            verification: dict[str, Any] = {
+                "valid": True,
+                "event_count": len(rows),
+                "head_hash": None,
+                "error": None,
+            }
+            events: list[dict[str, Any]] = []
+            for row in rows:
+                if row["previous_hash"] != previous_hash:
+                    verification = {
+                        "valid": False,
+                        "event_count": len(rows),
+                        "head_hash": previous_hash or None,
+                        "error": f"event {row['sequence']} has an invalid previous hash",
+                    }
+                    break
+                expected = self._hash_event(
+                    row["sequence"],
+                    row["run_id"],
+                    row["event_type"],
+                    row["payload_json"],
+                    row["created_at"],
+                    previous_hash,
+                )
+                if row["event_hash"] != expected:
+                    verification = {
+                        "valid": False,
+                        "event_count": len(rows),
+                        "head_hash": previous_hash or None,
+                        "error": f"event {row['sequence']} hash does not match its contents",
+                    }
+                    break
+                previous_hash = expected
+                events.append(
+                    {
+                        "sequence": row["sequence"],
+                        "type": row["event_type"],
+                        "payload": json.loads(row["payload_json"]),
+                        "created_at": row["created_at"],
+                        "previous_hash": row["previous_hash"],
+                        "event_hash": row["event_hash"],
+                    }
+                )
+
+            if verification["valid"]:
+                verification["head_hash"] = previous_hash or None
+            return verification, events
+
     def verify_audit_chain(self, run_id: str) -> dict[str, Any]:
         """Verify the per-run SHA-256 chain and return its checked head."""
         with self._connect() as db:
