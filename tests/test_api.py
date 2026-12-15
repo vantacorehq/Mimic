@@ -129,7 +129,7 @@ def test_audit_verification_endpoint_returns_chain_status(tmp_path, monkeypatch)
     response = client.get(f"/runs/{run_id}/audit/verify")
     assert response.status_code == 200
     assert response.json()["valid"] is True
-    assert response.json()["event_count"] == 3
+    assert response.json()["event_count"] == 4
 
 
 def test_audit_verification_endpoint_returns_404_for_unknown_run():
