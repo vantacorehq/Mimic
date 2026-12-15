@@ -108,3 +108,44 @@ def test_malformed_result_reference_is_rejected():
     )
     with pytest.raises(WorkflowError, match="invalid result reference"):
         validate_result_references(workflow)
+
+
+
+def test_step_input_rejects_non_finite_numbers():
+    with pytest.raises(ValueError, match="finite"):
+        make_workflow([{"id": "step", "action": "echo", "input": {"value": float("nan")}}])
+
+
+def test_step_input_rejects_excessive_nesting():
+    value = "leaf"
+    for _ in range(14):
+        value = {"nested": value}
+    with pytest.raises(ValueError, match="nesting depth"):
+        make_workflow([{"id": "step", "action": "echo", "input": value}])
+
+
+def test_step_input_rejects_oversized_payload():
+    with pytest.raises(ValueError, match="32 KiB"):
+        make_workflow([{"id": "step", "action": "echo", "input": {"data": "x" * 33000}}])
+
+
+def test_workflow_rejects_oversized_aggregate_inputs():
+    steps = [
+        {"id": f"step-{index}", "action": "echo", "input": {"data": "x" * 30000}}
+        for index in range(5)
+    ]
+    with pytest.raises(ValueError, match="128 KiB"):
+        make_workflow(steps)
+
+
+def test_step_input_accepts_normal_json_payloads():
+    workflow = make_workflow(
+        [
+            {
+                "id": "step",
+                "action": "echo",
+                "input": {"customer": {"id": "C-104", "active": True}, "items": [1, 2, 3]},
+            }
+        ]
+    )
+    assert workflow.steps[0].input["customer"]["id"] == "C-104"
