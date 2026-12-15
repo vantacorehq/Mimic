@@ -124,6 +124,7 @@ def test_audit_events_are_monotonic(runtime):
     assert [event["sequence"] for event in events] == sorted(event["sequence"] for event in events)
     assert [event["type"] for event in events] == [
         "run.created",
+        "step.started",
         "step.completed",
         "run.completed",
     ]
@@ -276,3 +277,53 @@ def test_resume_rejects_approval_waiting_and_completed_runs(runtime):
     completed = runtime.create_run(workflow([{"id": "done", "action": "echo"}]), "execute")
     with pytest.raises(WorkflowError, match="interrupted running"):
         runtime.resume(completed["id"])
+
+
+
+def test_step_claim_is_atomic_across_runtime_instances(tmp_path):
+    path = str(tmp_path / "shared-workers.sqlite3")
+    first_store = Store(path)
+    first = Runtime(first_store)
+    second = Runtime(Store(path))
+    first.register_action("echo", lambda payload: {"ok": True})
+    definition = workflow([{"id": "step", "action": "echo"}])
+    created = first.create_run(definition, "simulate")
+
+    assert first_store.claim_step(created["id"], "step", "2026-12-15T00:00:00+00:00") is True
+    assert second.store.claim_step(created["id"], "step", "2026-12-15T00:00:01+00:00") is False
+    state = second.store.get_run(created["id"])["steps"][0]
+    assert state["status"] == "running"
+
+
+def test_interrupted_step_requires_explicit_reconciliation_before_retry(runtime):
+    calls = []
+    runtime.register_action("external", lambda payload: calls.append(payload) or {"done": True})
+    definition = workflow([{"id": "external-step", "action": "external", "input": {"id": 7}}])
+    original_continue = runtime._continue
+
+    def simulate_process_crash(run_id):
+        assert runtime.store.claim_step(run_id, "external-step", "2026-12-15T00:00:00+00:00")
+
+    runtime._continue = simulate_process_crash
+    interrupted = runtime.create_run(definition, "execute")
+    runtime._continue = original_continue
+
+    assert interrupted["steps"][0]["status"] == "running"
+    with pytest.raises(WorkflowError, match="unresolved execution attempt"):
+        runtime.resume(interrupted["id"])
+    with pytest.raises(WorkflowError, match="explicit confirmation"):
+        runtime.retry_interrupted_step(
+            interrupted["id"], "external-step", "Retry after checking", False
+        )
+    assert calls == []
+
+    recovered = runtime.retry_interrupted_step(
+        interrupted["id"],
+        "external-step",
+        "Checked provider state; no external effect was applied",
+        True,
+    )
+    assert recovered["status"] == "completed"
+    assert calls == [{"id": 7}]
+    events = runtime.store.events(interrupted["id"])
+    assert "step.retry_authorized" in [event["type"] for event in events]
