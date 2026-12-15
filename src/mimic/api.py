@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from mimic.agents import register_order_agents
@@ -129,3 +130,29 @@ def verify_audit(run_id: str) -> dict[str, Any]:
     if runtime.store.get_run(run_id) is None:
         raise HTTPException(status_code=404, detail="run not found")
     return runtime.store.verify_audit_chain(run_id)
+
+
+@app.get("/runs/{run_id}/audit/export")
+def export_audit(run_id: str) -> PlainTextResponse:
+    if runtime.store.get_run(run_id) is None:
+        raise HTTPException(status_code=404, detail="run not found")
+    verification = runtime.store.verify_audit_chain(run_id)
+    if not verification["valid"]:
+        raise HTTPException(status_code=409, detail="audit chain verification failed")
+    records = [
+        {
+            "format": "mimic-audit-v1",
+            "run_id": run_id,
+            "verification": verification,
+        },
+        *runtime.store.events(run_id),
+    ]
+    content = "\n".join(
+        json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        for record in records
+    ) + "\n"
+    return PlainTextResponse(
+        content,
+        media_type="application/x-ndjson",
+        headers={"Content-Disposition": f'attachment; filename="mimic-audit-{run_id}.jsonl"'},
+    )
