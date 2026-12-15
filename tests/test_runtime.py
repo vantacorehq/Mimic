@@ -128,7 +128,7 @@ def test_audit_events_are_monotonic(runtime):
         "step.completed",
         "run.completed",
     ]
-    completed_event = events[1]
+    completed_event = next(event for event in events if event["type"] == "step.completed")
     result = runtime.store.get_run(result["id"])["steps"][0]["result"]
     encoded = json.dumps(result, sort_keys=True, allow_nan=False).encode("utf-8")
     assert completed_event["payload"]["result_sha256"] == hashlib.sha256(encoded).hexdigest()
