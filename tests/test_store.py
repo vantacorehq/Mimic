@@ -269,3 +269,31 @@ def test_audit_export_snapshot_returns_no_events_for_invalid_chain(tmp_path):
     verification, events = store.audit_export_snapshot(run_id)
     assert verification["valid"] is False
     assert events == []
+
+
+
+def test_health_check_reports_healthy_database(tmp_path):
+    store = Store(str(tmp_path / "health.sqlite3"))
+    assert store.health_check() == {
+        "status": "ok",
+        "database": "ok",
+        "integrity": "ok",
+    }
+
+
+def test_health_check_reports_missing_schema_as_degraded(tmp_path):
+    import sqlite3
+
+    path = str(tmp_path / "missing-schema.sqlite3")
+    with sqlite3.connect(path) as db:
+        db.execute("CREATE TABLE unrelated (value TEXT)")
+    store = Store.__new__(Store)
+    store.path = path
+    store._memory = False
+    store._database = path
+    store._keeper = None
+    assert store.health_check() == {
+        "status": "degraded",
+        "database": "error",
+        "integrity": "ok",
+    }
