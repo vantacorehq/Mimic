@@ -80,7 +80,6 @@ def test_inventory_reservation_key_rejects_changed_request(tmp_path):
     assert store.inventory_snapshot() == {"MOUSE": 7}
 
 
-
 def test_audit_chain_verifies_and_links_every_event(tmp_path):
     store = Store(str(tmp_path / "audit-chain.sqlite3"))
     runtime = Runtime(store)
