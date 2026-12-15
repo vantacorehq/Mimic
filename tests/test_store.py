@@ -194,7 +194,6 @@ def test_existing_event_schema_is_migrated_and_backfilled(tmp_path):
     assert result["head_hash"]
 
 
-
 def test_step_claim_writes_running_state_and_audit_event_atomically(tmp_path):
     store = Store(str(tmp_path / "claim-step.sqlite3"))
     store.create_run(
