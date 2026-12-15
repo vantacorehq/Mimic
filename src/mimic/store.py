@@ -223,6 +223,27 @@ class Store:
                 )
                 self._event(db, run["id"], "run.created", {"mode": run["mode"]}, run["created_at"])
 
+    def health_check(self) -> dict[str, str]:
+        """Check database connectivity, required schema, and SQLite page integrity."""
+        try:
+            with self._connect() as db:
+                integrity = db.execute("PRAGMA quick_check(1)").fetchone()[0]
+                if integrity != "ok":
+                    return {"status": "degraded", "database": "error", "integrity": "failed"}
+                tables = {
+                    row["name"]
+                    for row in db.execute(
+                        "SELECT name FROM sqlite_master WHERE type = 'table'"
+                    ).fetchall()
+                }
+                required = {"runs", "steps", "approvals", "inventory", "events"}
+                if not required.issubset(tables):
+                    return {"status": "degraded", "database": "error", "integrity": "ok"}
+                db.execute("SELECT 1 FROM runs LIMIT 1").fetchone()
+            return {"status": "ok", "database": "ok", "integrity": "ok"}
+        except sqlite3.Error:
+            return {"status": "degraded", "database": "error", "integrity": "unknown"}
+
     def initialize_inventory(self, initial: dict[str, int]) -> None:
         for sku, quantity in initial.items():
             if not isinstance(sku, str) or not sku.strip():
