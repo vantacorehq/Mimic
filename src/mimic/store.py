@@ -369,6 +369,48 @@ class Store:
                 raise KeyError(run_id)
             self._event(db, run_id, event, payload, at)
 
+    def claim_step(self, run_id: str, step_id: str, at: str) -> bool:
+        """Atomically claim a pending step before invoking its external handler."""
+        with self._connect() as db:
+            with db:
+                cursor = db.execute(
+                    "UPDATE steps SET status = 'running' "
+                    "WHERE run_id = ? AND step_id = ? "
+                    "AND status IN ('pending', 'awaiting_approval')",
+                    (run_id, step_id),
+                )
+                if cursor.rowcount != 1:
+                    return False
+                self._event(
+                    db,
+                    run_id,
+                    "step.started",
+                    {"step_id": step_id, "status": "running"},
+                    at,
+                )
+        return True
+
+    def reset_interrupted_step(
+        self, run_id: str, step_id: str, reason: str, at: str
+    ) -> None:
+        """Explicitly authorize retry after an operator reconciles external effects."""
+        with self._connect() as db:
+            with db:
+                cursor = db.execute(
+                    "UPDATE steps SET status = 'pending', result_json = NULL "
+                    "WHERE run_id = ? AND step_id = ? AND status = 'running'",
+                    (run_id, step_id),
+                )
+                if cursor.rowcount != 1:
+                    raise ValueError("step is not in an interrupted running state")
+                self._event(
+                    db,
+                    run_id,
+                    "step.retry_authorized",
+                    {"step_id": step_id, "reason": reason},
+                    at,
+                )
+
     def set_step_status(
         self,
         run_id: str,
