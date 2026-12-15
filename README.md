@@ -163,6 +163,7 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000) for the operations workspace
 ## Engineering guarantees
 
 - Workflow models reject undeclared fields and malformed step identifiers.
+- Workflow inputs are bounded to 32 KiB per step and 128 KiB per workflow, with maximum nesting depth and value-count limits; non-finite numbers and non-JSON values are rejected before persistence.
 - Dependency validation rejects unknown references, self-edges, duplicate IDs, and cycles.
 - Execution order is deterministic.
 - Result references can only read completed transitive dependencies; missing paths fail the consuming step before its handler runs.
