@@ -89,11 +89,13 @@ class Store:
                 """
             )
             columns = {row["name"] for row in db.execute("PRAGMA table_info(events)")}
+            legacy_hash_schema = "previous_hash" not in columns or "event_hash" not in columns
             if "previous_hash" not in columns:
                 db.execute("ALTER TABLE events ADD COLUMN previous_hash TEXT NOT NULL DEFAULT ''")
             if "event_hash" not in columns:
                 db.execute("ALTER TABLE events ADD COLUMN event_hash TEXT NOT NULL DEFAULT ''")
-            self._backfill_event_hashes(db)
+            if legacy_hash_schema:
+                self._backfill_event_hashes(db)
             db.executescript(
                 """
                 CREATE TRIGGER IF NOT EXISTS events_no_update
