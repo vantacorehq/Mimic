@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -111,6 +111,17 @@ def get_events(run_id: str) -> list[dict[str, Any]]:
     if runtime.store.get_run(run_id) is None:
         raise HTTPException(status_code=404, detail="run not found")
     return runtime.store.events(run_id)
+
+
+@app.get("/runs/{run_id}/events/page")
+def get_events_page(
+    run_id: str,
+    limit: int = Query(default=100, ge=1, le=500),
+    after_sequence: int = Query(default=0, ge=0),
+) -> dict[str, Any]:
+    if runtime.store.get_run(run_id) is None:
+        raise HTTPException(status_code=404, detail="run not found")
+    return runtime.store.events_page(run_id, limit=limit, after_sequence=after_sequence)
 
 
 @app.get("/runs/{run_id}/audit/verify")
