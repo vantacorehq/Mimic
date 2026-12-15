@@ -107,7 +107,6 @@ def test_inventory_endpoint_returns_persisted_stock():
     assert response.json()["items"]["MOUSE"] >= 0
 
 
-
 def test_audit_verification_endpoint_returns_chain_status(tmp_path, monkeypatch):
     runtime = Runtime(Store(str(tmp_path / "audit-api.sqlite3")))
     runtime.register_action("echo", lambda payload: {"ok": True})
