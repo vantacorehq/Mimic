@@ -74,3 +74,119 @@ def test_inventory_reservation_key_rejects_changed_request(tmp_path):
         raise AssertionError("reusing a reservation key with a changed request must fail")
 
     assert store.inventory_snapshot() == {"MOUSE": 7}
+
+
+
+def test_audit_chain_verifies_and_links_every_event(tmp_path):
+    from mimic.runtime import Runtime
+    from mimic.models import WorkflowDefinition
+
+    store = Store(str(tmp_path / "audit-chain.sqlite3"))
+    runtime = Runtime(store)
+    runtime.register_action("echo", lambda payload: {"echo": payload})
+    run = runtime.create_run(
+        WorkflowDefinition(
+            name="audit-chain",
+            version="1",
+            steps=[{"id": "step", "action": "echo", "input": {"value": 7}}],
+        ),
+        "execute",
+    )
+
+    events = store.events(run["id"])
+    assert len(events) == 3
+    assert events[0]["previous_hash"] == ""
+    assert events[1]["previous_hash"] == events[0]["event_hash"]
+    assert events[2]["previous_hash"] == events[1]["event_hash"]
+    assert all(len(event["event_hash"]) == 64 for event in events)
+    assert store.verify_audit_chain(run["id"]) == {
+        "valid": True,
+        "event_count": 3,
+        "head_hash": events[-1]["event_hash"],
+        "error": None,
+    }
+
+
+def test_audit_events_reject_updates_and_deletes(tmp_path):
+    import sqlite3
+
+    path = str(tmp_path / "immutable-audit.sqlite3")
+    store = Store(path)
+    runtime = Runtime(store)
+    runtime.register_action("echo", lambda payload: {"ok": True})
+    run = runtime.create_run(
+        WorkflowDefinition(
+            name="immutable",
+            version="1",
+            steps=[{"id": "step", "action": "echo"}],
+        ),
+        "execute",
+    )
+
+    with sqlite3.connect(path) as db:
+        with pytest.raises(sqlite3.IntegrityError, match="immutable"):
+            db.execute("UPDATE events SET event_type = 'rewritten' WHERE run_id = ?", (run["id"],))
+        with pytest.raises(sqlite3.IntegrityError, match="immutable"):
+            db.execute("DELETE FROM events WHERE run_id = ?", (run["id"],))
+
+
+def test_audit_verifier_detects_payload_tampering(tmp_path):
+    import sqlite3
+
+    path = str(tmp_path / "tampered-audit.sqlite3")
+    store = Store(path)
+    runtime = Runtime(store)
+    runtime.register_action("echo", lambda payload: {"ok": True})
+    run = runtime.create_run(
+        WorkflowDefinition(
+            name="tamper-check",
+            version="1",
+            steps=[{"id": "step", "action": "echo"}],
+        ),
+        "execute",
+    )
+
+    with sqlite3.connect(path) as db:
+        db.execute("DROP TRIGGER events_no_update")
+        db.execute(
+            "UPDATE events SET payload_json = ? WHERE run_id = ? AND event_type = 'run.created'",
+            ('{"mode":"execute","tampered":true}', run["id"]),
+        )
+
+    verification = store.verify_audit_chain(run["id"])
+    assert verification["valid"] is False
+    assert "hash does not match" in verification["error"]
+
+
+def test_existing_event_schema_is_migrated_and_backfilled(tmp_path):
+    import sqlite3
+
+    path = str(tmp_path / "legacy-audit.sqlite3")
+    with sqlite3.connect(path) as db:
+        db.executescript(
+            """
+            CREATE TABLE runs (
+                id TEXT PRIMARY KEY, workflow_name TEXT NOT NULL,
+                mode TEXT NOT NULL, status TEXT NOT NULL, workflow_json TEXT NOT NULL,
+                idempotency_key TEXT UNIQUE, workflow_digest TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+            CREATE TABLE events (
+                sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                run_id TEXT NOT NULL, event_type TEXT NOT NULL,
+                payload_json TEXT NOT NULL, created_at TEXT NOT NULL
+            );
+            INSERT INTO runs VALUES (
+                'legacy-run', 'legacy', 'simulate', 'simulated', '{}',
+                NULL, 'digest', '2026-01-01T00:00:00+00:00'
+            );
+            INSERT INTO events(run_id,event_type,payload_json,created_at)
+            VALUES ('legacy-run','run.created','{"mode":"simulate"}','2026-01-01T00:00:00+00:00');
+            """
+        )
+
+    migrated = Store(path)
+    result = migrated.verify_audit_chain("legacy-run")
+    assert result["valid"] is True
+    assert result["event_count"] == 1
+    assert result["head_hash"]
