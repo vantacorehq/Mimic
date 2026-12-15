@@ -157,6 +157,8 @@ def test_audit_verifier_detects_payload_tampering(tmp_path):
     verification = store.verify_audit_chain(run["id"])
     assert verification["valid"] is False
     assert "hash does not match" in verification["error"]
+    reopened = Store(path)
+    assert reopened.verify_audit_chain(run["id"])["valid"] is False
 
 
 def test_existing_event_schema_is_migrated_and_backfilled(tmp_path):
