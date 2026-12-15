@@ -46,10 +46,11 @@ class RequestBodyLimitMiddleware:
                 return
             if message["type"] != "http.request":
                 continue
-            body.extend(message.get("body", b""))
-            if len(body) > self.max_bytes:
+            chunk = message.get("body", b"")
+            if len(body) + len(chunk) > self.max_bytes:
                 await self._reject(send)
                 return
+            body.extend(chunk)
             if not message.get("more_body", False):
                 break
 
