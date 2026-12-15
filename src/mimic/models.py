@@ -44,8 +44,9 @@ class ApprovalRequest(BaseModel):
     approved_by: str = Field(min_length=1, max_length=120)
 
 
-
 class RetryStepRequest(BaseModel):
-    step_id: str = Field(min_length=1, max_length=120)
+    model_config = ConfigDict(extra="forbid")
+
+    step_id: str = Field(min_length=1, max_length=80)
     reason: str = Field(min_length=8, max_length=1000)
     confirmed_no_effect: bool
