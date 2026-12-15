@@ -101,7 +101,7 @@ def test_audit_chain_verifies_and_links_every_event(tmp_path):
     assert all(len(event["event_hash"]) == 64 for event in events)
     assert store.verify_audit_chain(run["id"]) == {
         "valid": True,
-        "event_count": 3,
+        "event_count": 4,
         "head_hash": events[-1]["event_hash"],
         "error": None,
     }
