@@ -459,6 +459,41 @@ class Store:
                 is not None
             )
 
+    def events_page(
+        self, run_id: str, limit: int = 100, after_sequence: int = 0
+    ) -> dict[str, Any]:
+        """Read a bounded audit page using the last sequence as an opaque cursor."""
+        if not 1 <= limit <= 500:
+            raise ValueError("event page limit must be between 1 and 500")
+        if after_sequence < 0:
+            raise ValueError("event cursor must be a non-negative sequence")
+
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT sequence, event_type, payload_json, created_at, previous_hash, event_hash "
+                "FROM events WHERE run_id = ? AND sequence > ? ORDER BY sequence LIMIT ?",
+                (run_id, after_sequence, limit + 1),
+            ).fetchall()
+
+        has_more = len(rows) > limit
+        page = rows[:limit]
+        events = [
+            {
+                "sequence": row["sequence"],
+                "type": row["event_type"],
+                "payload": json.loads(row["payload_json"]),
+                "created_at": row["created_at"],
+                "previous_hash": row["previous_hash"],
+                "event_hash": row["event_hash"],
+            }
+            for row in page
+        ]
+        return {
+            "events": events,
+            "next_cursor": events[-1]["sequence"] if has_more and events else None,
+            "has_more": has_more,
+        }
+
     def events(self, run_id: str) -> list[dict[str, Any]]:
         with self._connect() as db:
             rows = db.execute(
