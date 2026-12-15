@@ -287,7 +287,8 @@ def test_step_claim_is_atomic_across_runtime_instances(tmp_path):
     second = Runtime(Store(path))
     first.register_action("echo", lambda payload: {"ok": True})
     definition = workflow([{"id": "step", "action": "echo"}])
-    created = first.create_run(definition, "simulate")
+    first._continue = lambda _run_id: None
+    created = first.create_run(definition, "execute")
 
     assert first_store.claim_step(created["id"], "step", "2026-12-15T00:00:00+00:00") is True
     assert second.store.claim_step(created["id"], "step", "2026-12-15T00:00:01+00:00") is False
