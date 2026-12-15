@@ -192,3 +192,28 @@ def test_existing_event_schema_is_migrated_and_backfilled(tmp_path):
     assert result["valid"] is True
     assert result["event_count"] == 1
     assert result["head_hash"]
+
+
+
+def test_step_claim_writes_running_state_and_audit_event_atomically(tmp_path):
+    store = Store(str(tmp_path / "claim-step.sqlite3"))
+    store.create_run(
+        {
+            "id": "claim-run",
+            "workflow_name": "claim",
+            "mode": "execute",
+            "status": "running",
+            "workflow": {"name": "claim", "version": "1", "steps": []},
+            "idempotency_key": None,
+            "workflow_digest": "digest",
+            "created_at": "2026-01-01T00:00:00+00:00",
+            "step_ids": ["step"],
+        }
+    )
+
+    assert store.claim_step("claim-run", "step", "2026-01-01T00:00:01+00:00")
+    assert not store.claim_step("claim-run", "step", "2026-01-01T00:00:02+00:00")
+    events = store.events("claim-run")
+    assert [event["type"] for event in events] == ["run.created", "step.started"]
+    assert store.get_run("claim-run")["steps"][0]["status"] == "running"
+    assert store.verify_audit_chain("claim-run")["valid"] is True
