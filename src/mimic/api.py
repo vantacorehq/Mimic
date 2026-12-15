@@ -147,10 +147,13 @@ def export_audit(run_id: str) -> PlainTextResponse:
         },
         *runtime.store.events(run_id),
     ]
-    content = "\n".join(
-        json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-        for record in records
-    ) + "\n"
+    content = (
+        "\n".join(
+            json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            for record in records
+        )
+        + "\n"
+    )
     return PlainTextResponse(
         content,
         media_type="application/x-ndjson",
