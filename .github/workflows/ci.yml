@@ -24,7 +24,7 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest
-      - run: python scripts/validate_gif.py docs/media/console-preview.gif
+      - run: python scripts/validate_gif.py docs/media/console-preview.gif docs/media/audit-trace.gif
       - run: python examples/order_intake.py
       - run: python -m pip wheel --no-deps . --wheel-dir dist
       - run: python -c "from pathlib import Path; from zipfile import ZipFile; wheel = next(Path('dist').glob('*.whl')); names = ZipFile(wheel).namelist(); assert 'mimic/web/index.html' in names; assert 'mimic/web/app.js' in names"
