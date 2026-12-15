@@ -204,6 +204,11 @@ class Runtime:
             step_state = next(step for step in current["steps"] if step["step_id"] == step_id)
             if step_state["status"] == "completed":
                 continue
+            if step_state["status"] == "running":
+                raise WorkflowError(
+                    f"step {step_id!r} has an unresolved execution attempt; "
+                    "reconcile its external effects and explicitly authorize a retry"
+                )
             if step_state["status"] not in {"pending", "awaiting_approval"}:
                 raise RuntimeError(
                     f"unexpected step state {step_state['status']!r} for {step_id!r}"
@@ -236,6 +241,16 @@ class Runtime:
                     if item["status"] == "completed" and item["result"] is not None
                 }
                 action_input = self._resolve_references(step.input, completed_results)
+                if not self.store.claim_step(run_id, step_id, timestamp()):
+                    latest = self.store.get_run(run_id)
+                    latest_step = next(
+                        item for item in latest["steps"] if item["step_id"] == step_id
+                    )
+                    if latest_step["status"] == "completed":
+                        continue
+                    raise WorkflowError(
+                        f"step {step_id!r} is already claimed by another execution worker"
+                    )
                 output = self.actions[step.action](action_input)
                 if not isinstance(output, dict):
                     raise TypeError("action handlers must return a dictionary")
@@ -272,6 +287,35 @@ class Runtime:
             result = self.store.get_run(run_id)
             if result is None:
                 raise RuntimeError("resumed run could not be read")
+            return result
+
+    def retry_interrupted_step(
+        self, run_id: str, step_id: str, reason: str, confirmed_no_effect: bool
+    ) -> dict[str, Any]:
+        """Authorize a retry only after an operator reconciles the prior attempt."""
+        if not isinstance(reason, str) or not reason.strip():
+            raise WorkflowError("retry reason must be a non-empty explanation")
+        if confirmed_no_effect is not True:
+            raise WorkflowError("retry requires explicit confirmation that prior effects were reconciled")
+        with self._lock:
+            run = self.store.get_run(run_id)
+            if run is None:
+                raise KeyError(run_id)
+            if run["mode"] != "execute" or run["status"] != "running":
+                raise WorkflowError("only interrupted running executions can be recovered")
+            step = next(
+                (item for item in run["steps"] if item["step_id"] == step_id), None
+            )
+            if step is None:
+                raise WorkflowError("step does not exist in this run")
+            try:
+                self.store.reset_interrupted_step(run_id, step_id, reason.strip(), timestamp())
+            except ValueError as exc:
+                raise WorkflowError(str(exc)) from exc
+            self._continue(run_id)
+            result = self.store.get_run(run_id)
+            if result is None:
+                raise RuntimeError("recovered run could not be read")
             return result
 
     def approve(self, run_id: str, step_id: str, approved_by: str) -> dict[str, Any]:
