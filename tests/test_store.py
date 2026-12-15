@@ -271,7 +271,6 @@ def test_audit_export_snapshot_returns_no_events_for_invalid_chain(tmp_path):
     assert events == []
 
 
-
 def test_health_check_reports_healthy_database(tmp_path):
     store = Store(str(tmp_path / "health.sqlite3"))
     assert store.health_check() == {
@@ -297,7 +296,6 @@ def test_health_check_reports_missing_schema_as_degraded(tmp_path):
         "database": "error",
         "integrity": "ok",
     }
-
 
 
 def test_concurrent_inventory_reservations_cannot_oversell(tmp_path):
