@@ -340,3 +340,45 @@ def test_api_rejects_oversized_step_input_before_creating_run():
         },
     )
     assert response.status_code == 422
+
+
+
+def test_request_body_limit_returns_413_for_declared_oversized_body():
+    response = TestClient(api.app).post(
+        "/runs",
+        content=b"x" * (1024 * 1024 + 1),
+        headers={"Content-Type": "application/json"},
+    )
+    assert response.status_code == 413
+    assert response.json()["detail"] == "request body exceeds 1 MiB"
+
+
+def test_request_body_limit_counts_streamed_chunks_without_content_length():
+    import asyncio
+
+    middleware = api.RequestBodyLimitMiddleware(lambda *args: None, max_bytes=3)
+    messages = iter(
+        [
+            {"type": "http.request", "body": b"ab", "more_body": True},
+            {"type": "http.request", "body": b"cd", "more_body": False},
+        ]
+    )
+    responses = []
+
+    async def receive():
+        return next(messages)
+
+    async def send(message):
+        responses.append(message)
+
+    asyncio.run(
+        middleware(
+            {"type": "http", "method": "POST", "headers": []},
+            receive,
+            send,
+        )
+    )
+    assert responses[0]["status"] == 413
+    assert b"".join(message.get("body", b"") for message in responses[1:]) == (
+        b'{"detail":"request body exceeds 1 MiB"}'
+    )
