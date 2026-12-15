@@ -81,23 +81,115 @@ class Store:
                     run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
                     event_type TEXT NOT NULL,
                     payload_json TEXT NOT NULL,
-                    created_at TEXT NOT NULL
+                    created_at TEXT NOT NULL,
+                    previous_hash TEXT NOT NULL DEFAULT '',
+                    event_hash TEXT NOT NULL DEFAULT ''
                 );
                 CREATE INDEX IF NOT EXISTS events_by_run ON events(run_id, sequence);
                 """
             )
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(events)")}
+            if "previous_hash" not in columns:
+                db.execute("ALTER TABLE events ADD COLUMN previous_hash TEXT NOT NULL DEFAULT ''")
+            if "event_hash" not in columns:
+                db.execute("ALTER TABLE events ADD COLUMN event_hash TEXT NOT NULL DEFAULT ''")
+            self._backfill_event_hashes(db)
+            db.executescript(
+                """
+                CREATE TRIGGER IF NOT EXISTS events_no_update
+                BEFORE UPDATE ON events
+                BEGIN
+                    SELECT RAISE(ABORT, 'audit events are immutable');
+                END;
+                CREATE TRIGGER IF NOT EXISTS events_no_delete
+                BEFORE DELETE ON events
+                BEGIN
+                    SELECT RAISE(ABORT, 'audit events are immutable');
+                END;
+                """
+            )
 
     @staticmethod
+    def _hash_event(
+        sequence: int,
+        run_id: str,
+        event_type: str,
+        payload_json: str,
+        created_at: str,
+        previous_hash: str,
+    ) -> str:
+        record = {
+            "sequence": sequence,
+            "run_id": run_id,
+            "type": event_type,
+            "payload_json": payload_json,
+            "created_at": created_at,
+            "previous_hash": previous_hash,
+        }
+        encoded = json.dumps(
+            record, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")
+        return hashlib.sha256(encoded).hexdigest()
+
+    @classmethod
+    def _backfill_event_hashes(cls, db: sqlite3.Connection) -> None:
+        rows = db.execute(
+            "SELECT sequence, run_id, event_type, payload_json, created_at, "
+            "previous_hash, event_hash FROM events ORDER BY sequence"
+        ).fetchall()
+        heads: dict[str, str] = {}
+        for row in rows:
+            previous_hash = heads.get(row["run_id"], "")
+            event_hash = cls._hash_event(
+                row["sequence"],
+                row["run_id"],
+                row["event_type"],
+                row["payload_json"],
+                row["created_at"],
+                previous_hash,
+            )
+            if row["event_hash"] != event_hash or row["previous_hash"] != previous_hash:
+                db.execute(
+                    "UPDATE events SET previous_hash = ?, event_hash = ? WHERE sequence = ?",
+                    (previous_hash, event_hash, row["sequence"]),
+                )
+            heads[row["run_id"]] = event_hash
+
+    @classmethod
     def _event(
+        cls,
         db: sqlite3.Connection,
         run_id: str,
         event_type: str,
         payload: dict[str, Any],
         created_at: str,
     ) -> None:
+        payload_json = json.dumps(
+            payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+        )
+        previous = db.execute(
+            "SELECT event_hash FROM events WHERE run_id = ? ORDER BY sequence DESC LIMIT 1",
+            (run_id,),
+        ).fetchone()
+        previous_hash = previous["event_hash"] if previous else ""
+        sequence = db.execute(
+            "SELECT COALESCE(MAX(sequence), 0) + 1 FROM events"
+        ).fetchone()[0]
+        event_hash = cls._hash_event(
+            sequence, run_id, event_type, payload_json, created_at, previous_hash
+        )
         db.execute(
-            "INSERT INTO events(run_id, event_type, payload_json, created_at) VALUES (?, ?, ?, ?)",
-            (run_id, event_type, json.dumps(payload, sort_keys=True, allow_nan=False), created_at),
+            "INSERT INTO events(sequence, run_id, event_type, payload_json, created_at, "
+            "previous_hash, event_hash) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                sequence,
+                run_id,
+                event_type,
+                payload_json,
+                created_at,
+                previous_hash,
+                event_hash,
+            ),
         )
 
     def create_run(self, run: dict[str, Any]) -> None:
@@ -330,7 +422,7 @@ class Store:
     def events(self, run_id: str) -> list[dict[str, Any]]:
         with self._connect() as db:
             rows = db.execute(
-                "SELECT sequence, event_type, payload_json, created_at "
+                "SELECT sequence, event_type, payload_json, created_at, previous_hash, event_hash "
                 "FROM events WHERE run_id = ? ORDER BY sequence",
                 (run_id,),
             ).fetchall()
@@ -340,6 +432,50 @@ class Store:
                     "type": row["event_type"],
                     "payload": json.loads(row["payload_json"]),
                     "created_at": row["created_at"],
+                    "previous_hash": row["previous_hash"],
+                    "event_hash": row["event_hash"],
                 }
                 for row in rows
             ]
+
+    def verify_audit_chain(self, run_id: str) -> dict[str, Any]:
+        """Verify the per-run SHA-256 chain and return its checked head."""
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT sequence, run_id, event_type, payload_json, created_at, "
+                "previous_hash, event_hash FROM events WHERE run_id = ? ORDER BY sequence",
+                (run_id,),
+            ).fetchall()
+
+        previous_hash = ""
+        for row in rows:
+            if row["previous_hash"] != previous_hash:
+                return {
+                    "valid": False,
+                    "event_count": len(rows),
+                    "head_hash": previous_hash or None,
+                    "error": f"event {row['sequence']} has an invalid previous hash",
+                }
+            expected = self._hash_event(
+                row["sequence"],
+                row["run_id"],
+                row["event_type"],
+                row["payload_json"],
+                row["created_at"],
+                previous_hash,
+            )
+            if row["event_hash"] != expected:
+                return {
+                    "valid": False,
+                    "event_count": len(rows),
+                    "head_hash": previous_hash or None,
+                    "error": f"event {row['sequence']} hash does not match its contents",
+                }
+            previous_hash = expected
+
+        return {
+            "valid": True,
+            "event_count": len(rows),
+            "head_hash": previous_hash or None,
+            "error": None,
+        }
