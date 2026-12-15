@@ -109,11 +109,10 @@ def test_malformed_result_reference_is_rejected():
     with pytest.raises(WorkflowError, match="invalid result reference"):
         validate_result_references(workflow)
 
+
 def test_step_input_rejects_non_finite_numbers():
     with pytest.raises(ValueError, match="finite"):
-        make_workflow(
-            [{"id": "step", "action": "echo", "input": {"value": float("nan")}}]
-        )
+        make_workflow([{"id": "step", "action": "echo", "input": {"value": float("nan")}}])
 
 
 def test_step_input_rejects_excessive_nesting():
@@ -126,9 +125,7 @@ def test_step_input_rejects_excessive_nesting():
 
 def test_step_input_rejects_oversized_payload():
     with pytest.raises(ValueError, match="32 KiB"):
-        make_workflow(
-            [{"id": "step", "action": "echo", "input": {"data": "x" * 33000}}]
-        )
+        make_workflow([{"id": "step", "action": "echo", "input": {"data": "x" * 33000}}])
 
 
 def test_workflow_rejects_oversized_aggregate_inputs():
@@ -171,6 +168,4 @@ def test_step_input_rejects_excessive_value_count():
 
 def test_step_input_size_limit_counts_utf8_bytes():
     with pytest.raises(ValueError, match="32 KiB"):
-        make_workflow(
-            [{"id": "step", "action": "echo", "input": {"text": "é" * 17000}}]
-        )
+        make_workflow([{"id": "step", "action": "echo", "input": {"text": "é" * 17000}}])
