@@ -312,7 +312,9 @@ class Runtime:
         if not isinstance(reason, str) or not reason.strip():
             raise WorkflowError("retry reason must be a non-empty explanation")
         if confirmed_no_effect is not True:
-            raise WorkflowError("retry requires explicit confirmation that prior effects were reconciled")
+            raise WorkflowError(
+                "retry requires explicit confirmation that prior effects were reconciled"
+            )
         with self._lock:
             run = self.store.get_run(run_id)
             if run is None:
