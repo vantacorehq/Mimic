@@ -39,3 +39,10 @@ flowchart LR
 An embedding application constructs a Runtime and registers a named callable with register_action. The handler receives the resolved step input (including any declared dependency result references) and must return a JSON-compatible dictionary.
 
 Action handlers are application code. They should implement their own timeouts, network policies, credential handling, and idempotency for external side effects. MIMIC's run idempotency key prevents duplicate run creation; it does not make arbitrary external actions exactly-once.
+
+
+## Operational health
+
+- `GET /health` is a lightweight liveness signal.
+- `GET /ready` checks SQLite connectivity, required application tables, and `PRAGMA quick_check(1)`.
+- Readiness returns HTTP 503 with a sanitized status payload when storage is unavailable, the required schema is missing, or SQLite reports an integrity problem.
