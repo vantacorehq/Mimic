@@ -152,7 +152,7 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000) for the operations workspace
 | `POST /runs/{run_id}/approve` | Record an approval and resume an approval-gated execution. |
 | `POST /runs/{run_id}/resume` | Resume an interrupted execution while skipping completed steps and refusing unresolved in-flight actions. |
 | `POST /runs/{run_id}/steps/retry` | Explicitly authorize retry of an interrupted step after external effects have been reconciled. |
-| `GET /runs/{run_id}/events` | Read the ordered audit trail, including predecessor and event hashes. |
+| `GET /runs/{run_id}/events` | Read the complete ordered audit trail, including predecessor and event hashes. |\n| `GET /runs/{run_id}/events/page` | Read up to 500 audit events with an `after_sequence` cursor for bounded pagination. |
 | `GET /runs/{run_id}/audit/verify` | Verify the per-run audit hash chain and return its head hash. |
 
 ## Engineering guarantees
@@ -171,7 +171,7 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000) for the operations workspace
 - A process crash after a claim leaves the step in `running`; normal resume fails closed instead of blindly replaying a potentially completed external side effect.
 - Operators can authorize a retry through `POST /runs/{run_id}/steps/retry` only with a reason and explicit confirmation that the previous external attempt has been reconciled. The authorization itself is audited.
 - Completed steps are never replayed during resume. External handlers should still use provider-side idempotency keys where available; local claims cannot provide exactly-once guarantees for arbitrary remote side effects.
-- Every run has a per-run SHA-256 hash chain: each event commits to its canonical payload, timestamp, sequence, and predecessor hash. `GET /runs/{run_id}/audit/verify` verifies the complete chain and returns its head hash.
+- Audit history supports bounded cursor pagination; each page preserves global event sequence order and returns a continuation cursor only when more events remain.\n- Every run has a per-run SHA-256 hash chain: each event commits to its canonical payload, timestamp, sequence, and predecessor hash. `GET /runs/{run_id}/audit/verify` verifies the complete chain and returns its head hash.
 - SQLite rejects direct updates and deletes of audit events. Existing databases are migrated and their historical events are backfilled into a verifiable chain.
 - State changes and their corresponding audit events are committed in the same SQLite transaction.
 - Handler failures are recorded as failed steps and failed runs.
