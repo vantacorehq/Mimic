@@ -96,3 +96,10 @@ def get_events(run_id: str) -> list[dict[str, Any]]:
     if runtime.store.get_run(run_id) is None:
         raise HTTPException(status_code=404, detail="run not found")
     return runtime.store.events(run_id)
+
+
+@app.get("/runs/{run_id}/audit/verify")
+def verify_audit(run_id: str) -> dict[str, Any]:
+    if runtime.store.get_run(run_id) is None:
+        raise HTTPException(status_code=404, detail="run not found")
+    return runtime.store.verify_audit_chain(run_id)
