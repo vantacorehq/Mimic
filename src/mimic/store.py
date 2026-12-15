@@ -390,9 +390,7 @@ class Store:
                 )
         return True
 
-    def reset_interrupted_step(
-        self, run_id: str, step_id: str, reason: str, at: str
-    ) -> None:
+    def reset_interrupted_step(self, run_id: str, step_id: str, reason: str, at: str) -> None:
         """Explicitly authorize retry after an operator reconciles external effects."""
         with self._connect() as db:
             with db:
