@@ -216,3 +216,56 @@ def test_step_claim_writes_running_state_and_audit_event_atomically(tmp_path):
     assert [event["type"] for event in events] == ["run.created", "step.started"]
     assert store.get_run("claim-run")["steps"][0]["status"] == "running"
     assert store.verify_audit_chain("claim-run")["valid"] is True
+
+
+def test_audit_export_snapshot_verifies_and_returns_same_snapshot(tmp_path):
+    store = Store(str(tmp_path / "audit-snapshot.sqlite3"))
+    run_id = "snapshot-run"
+    store.create_run(
+        {
+            "id": run_id,
+            "workflow_name": "snapshot",
+            "mode": "simulate",
+            "status": "simulated",
+            "workflow": {"name": "snapshot", "version": "1", "steps": []},
+            "idempotency_key": None,
+            "workflow_digest": "digest",
+            "created_at": "2026-12-15T00:00:00+00:00",
+            "step_ids": [],
+        }
+    )
+    verification, events = store.audit_export_snapshot(run_id)
+    assert verification["valid"] is True
+    assert verification["event_count"] == len(events)
+    assert verification["head_hash"] == events[-1]["event_hash"]
+    assert events == store.events(run_id)
+
+
+def test_audit_export_snapshot_returns_no_events_for_invalid_chain(tmp_path):
+    import sqlite3
+
+    path = str(tmp_path / "invalid-audit-snapshot.sqlite3")
+    store = Store(path)
+    run_id = "invalid-snapshot-run"
+    store.create_run(
+        {
+            "id": run_id,
+            "workflow_name": "snapshot",
+            "mode": "simulate",
+            "status": "simulated",
+            "workflow": {"name": "snapshot", "version": "1", "steps": []},
+            "idempotency_key": None,
+            "workflow_digest": "digest",
+            "created_at": "2026-12-15T00:00:00+00:00",
+            "step_ids": [],
+        }
+    )
+    with sqlite3.connect(path) as db:
+        db.execute("DROP TRIGGER events_no_update")
+        db.execute(
+            "UPDATE events SET payload_json = ? WHERE run_id = ?",
+            ('{"changed":true}', run_id),
+        )
+    verification, events = store.audit_export_snapshot(run_id)
+    assert verification["valid"] is False
+    assert events == []
