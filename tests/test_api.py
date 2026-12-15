@@ -12,6 +12,27 @@ def test_health_endpoint():
     assert response.json() == {"status": "ok"}
 
 
+def test_readiness_endpoint_reports_database_health():
+    response = TestClient(api.app).get("/ready")
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "ok",
+        "database": "ok",
+        "integrity": "ok",
+    }
+
+
+def test_readiness_endpoint_returns_503_when_database_is_degraded(monkeypatch):
+    monkeypatch.setattr(
+        api.runtime.store,
+        "health_check",
+        lambda: {"status": "degraded", "database": "error", "integrity": "unknown"},
+    )
+    response = TestClient(api.app).get("/ready")
+    assert response.status_code == 503
+    assert response.json()["detail"]["status"] == "degraded"
+
+
 def test_create_simulation_and_read_events(tmp_path, monkeypatch):
     runtime = Runtime(Store(str(tmp_path / "api.sqlite3")))
     runtime.register_action("echo", lambda payload: {"echo": payload})
