@@ -102,8 +102,8 @@ def validate(path: Path) -> int:
     packed = data[10]
     offset = 13
 
-    if width <= 0 or height <= 0:
-        raise ValueError("GIF dimensions must be positive")
+    if width < 640 or height < 360:
+        raise ValueError(f"GIF canvas is too small: {width}x{height}; expected at least 640x360")
     if packed & 0x80:
         offset += 3 * (1 << ((packed & 0x07) + 1))
 
@@ -152,8 +152,8 @@ def validate(path: Path) -> int:
         raise ValueError("GIF trailer is missing")
     if offset != len(data):
         raise ValueError("unexpected bytes after GIF trailer")
-    if frames < 2:
-        raise ValueError(f"expected an animated GIF, found {frames} frame(s)")
+    if frames < 8:
+        raise ValueError(f"expected at least 8 animation frames, found {frames}")
 
     print(f"{path}: valid GIF89a · {width}x{height} · {frames} frames")
     return frames
