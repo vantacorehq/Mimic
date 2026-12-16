@@ -12,7 +12,9 @@ MIMIC is deliberately opt-in.
 
 ## Deployment responsibilities
 
-The initial service has no user authentication or multi-tenant authorization layer. Keep it on a trusted local network until an authentication gateway and per-user authorization are configured. Do not expose the API publicly as-is.
+The service supports an optional shared bearer API key. Set MIMIC_API_KEY to a randomly generated secret of at least 32 characters; when configured, every route except /health, /ready, the workspace shell, and static workspace assets requires Authorization: Bearer <key>. Missing or incorrect credentials receive HTTP 401; a configured key shorter than 32 characters fails closed with HTTP 503. The browser workspace's API KEY control keeps the key in page memory only and sends it in the Authorization header; reloading clears it. Never put the key in a URL, source file, or committed configuration.
+
+This is a single shared credential, not user identity, role-based access control, or multi-tenant authorization. For multiple operators or internet-facing deployments, use an authentication gateway with per-user authorization and TLS. Keep the service on a trusted network; do not expose it publicly without those controls.
 
 Action handlers must enforce their own least-privilege credentials, outbound network restrictions, timeouts, and side-effect idempotency. Audit records are append-only through the application API, but a privileged database operator can still modify the SQLite file.
 
