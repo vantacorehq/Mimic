@@ -69,6 +69,7 @@ class APIKeyMiddleware:
         await send({"type": "http.response.start", "status": status, "headers": headers})
         await send({"type": "http.response.body", "body": payload})
 
+
 class RequestBodyLimitMiddleware:
     def __init__(self, application, max_bytes: int = MAX_REQUEST_BODY_BYTES):
         self.application = application
