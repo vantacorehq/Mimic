@@ -14,7 +14,16 @@ const toastNode = document.querySelector("#toast");
 const inventoryNode = document.querySelector("#inventory");
 const refreshInventoryButton = document.querySelector("#refresh-inventory");
 
+let apiKey = "";
 let activeRun = null;
+
+async function apiFetch(url, options = {}) {
+  const headers = new Headers(options.headers || {});
+  if (apiKey) headers.set("Authorization", "Bearer " + apiKey);
+  const response = await fetch(url, { ...options, headers });
+  if (response.status === 401) toast("API key required or invalid. Set it with the API KEY control.");
+  return response;
+}
 let approvalStep = null;
 
 function toast(message) {
@@ -86,7 +95,7 @@ function renderEvents(events) {
 }
 
 async function loadInventory() {
-  const response = await fetch("/inventory");
+  const response = await apiFetch("/inventory");
   if (!response.ok) throw new Error("Could not load inventory.");
   const payload = await response.json();
   inventoryNode.replaceChildren();
@@ -109,8 +118,8 @@ async function loadInventory() {
 
 async function refreshRun(runId) {
   const [runResponse, eventResponse] = await Promise.all([
-    fetch("/runs/" + encodeURIComponent(runId)),
-    fetch("/runs/" + encodeURIComponent(runId) + "/events"),
+    apiFetch("/runs/" + encodeURIComponent(runId)),
+    apiFetch("/runs/" + encodeURIComponent(runId) + "/events"),
   ]);
   if (!runResponse.ok || !eventResponse.ok) throw new Error("Could not load run state.");
   const run = await runResponse.json();
@@ -139,7 +148,7 @@ async function startRun(mode) {
   }
   setBusy(true);
   try {
-    const response = await fetch("/runs", {
+    const response = await apiFetch("/runs", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ mode, workflow }),
@@ -165,7 +174,7 @@ async function validateDesign() {
   }
   setBusy(true);
   try {
-    const response = await fetch("/design/validate", {
+    const response = await apiFetch("/design/validate", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(workflow),
@@ -183,6 +192,14 @@ async function validateDesign() {
   }
 }
 
+document.querySelector("#api-key").addEventListener("click", () => {
+  const value = window.prompt("MIMIC API bearer key (kept in memory only):");
+  if (value === null) return;
+  apiKey = value.trim();
+  toast(apiKey ? "API key set for this page session." : "API key cleared.");
+  loadInventory().catch((error) => toast(error.message));
+});
+
 refreshInventoryButton.addEventListener("click", () => {
   loadInventory().catch((error) => toast(error.message));
 });
@@ -195,7 +212,7 @@ approveButton.addEventListener("click", async () => {
   if (!activeRun || !approvalStep) return;
   setBusy(true);
   try {
-    const response = await fetch("/runs/" + encodeURIComponent(activeRun.id) + "/approve", {
+    const response = await apiFetch("/runs/" + encodeURIComponent(activeRun.id) + "/approve", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ step_id: approvalStep, approved_by: "workspace-operator" }),
