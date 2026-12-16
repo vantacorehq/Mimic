@@ -83,7 +83,13 @@ def make_console() -> list[Image.Image]:
                 draw.ellipse((354, y + 7, 368, y + 21), fill=GREEN)
                 draw.line((357, y + 14, 361, y + 18, 366, y + 10), fill=BG, width=2)
             elif current:
-                draw.arc((353, y + 6, 369, y + 22), start=frame * 35, end=frame * 35 + 250, fill=AMBER, width=3)
+                draw.arc(
+                    (353, y + 6, 369, y + 22),
+                    start=frame * 35,
+                    end=frame * 35 + 250,
+                    fill=AMBER,
+                    width=3,
+                )
 
         draw.rounded_rectangle((406, 138, 616, 225), 12, fill=PANEL, outline=BORDER)
         draw.text((424, 154), "RUN STATUS", font=SMALL, fill=MUTED)
@@ -144,7 +150,13 @@ def make_audit() -> list[Image.Image]:
             draw.text((476, 256), "CHAIN VALID", font=HEADING, fill=GREEN)
             draw.text((480, 280), "10 events verified", font=SMALL, fill=MUTED)
         else:
-            draw.arc((500, 180, 562, 242), start=frame * 36, end=frame * 36 + 245, fill=CYAN, width=4)
+            draw.arc(
+                (500, 180, 562, 242),
+                start=frame * 36,
+                end=frame * 36 + 245,
+                fill=CYAN,
+                width=4,
+            )
             draw.text((474, 256), "VERIFYING", font=HEADING, fill=CYAN)
             draw.text((480, 280), f"{visible} / 10 events", font=SMALL, fill=MUTED)
         draw.text((464, 300), "SHA-256  •  JSONL", font=SMALL, fill=MUTED)
