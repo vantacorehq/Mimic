@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/media/mimic-mark.svg" width="88" alt="MIMIC mark">
+  <img src="docs/media/mimic-mark.png" width="88" alt="MIMIC mark">
 </p>
 
 <h1 align="center">MIMIC</h1>
@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/media/workflow-loop.svg" width="100%" alt="MIMIC workflow lifecycle">
+  <img src="docs/media/workflow-loop.png" width="100%" alt="MIMIC workflow lifecycle">
 </p>
 
 MIMIC turns repeatable business procedures into controlled, observable workflows. Define the process, validate its dependency graph, simulate it without side effects, then execute registered specialist agents behind explicit approval gates. Every state transition is stored with its audit event.
