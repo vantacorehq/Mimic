@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hmac
 import json
 import os
 from pathlib import Path
@@ -17,6 +18,43 @@ from mimic.store import Store
 
 MAX_REQUEST_BODY_BYTES = 1024 * 1024
 
+
+class APIKeyMiddleware:
+    """Optional shared bearer-token gate for non-public HTTP routes."""
+
+    PUBLIC_PATHS = {"/health", "/ready", "/", "/favicon.ico"}
+
+    def __init__(self, application):
+        self.application = application
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.application(scope, receive, send)
+            return
+        path = scope.get("path", "")
+        if path in self.PUBLIC_PATHS or path.startswith("/web/"):
+            await self.application(scope, receive, send)
+            return
+        expected = os.environ.get("MIMIC_API_KEY")
+        if not expected:
+            await self.application(scope, receive, send)
+            return
+        if len(expected) < 32:
+            await self._reject(send, 503, "MIMIC_API_KEY must contain at least 32 characters")
+            return
+        headers = dict(scope.get("headers", []))
+        authorization = headers.get(b"authorization", b"").decode("latin-1")
+        scheme, _, supplied = authorization.partition(" ")
+        if scheme.lower() != "bearer" or not supplied or not hmac.compare_digest(supplied, expected):
+            await self._reject(send, 401, "valid bearer token required", [(b"www-authenticate", b"Bearer")])
+            return
+        await self.application(scope, receive, send)
+
+    async def _reject(self, send, status: int, detail: str, extra_headers=None):
+        payload = json.dumps({"detail": detail}, separators=(",", ":")).encode("utf-8")
+        headers = [(b"content-type", b"application/json"), (b"content-length", str(len(payload)).encode("ascii")), *(extra_headers or [])]
+        await send({"type": "http.response.start", "status": status, "headers": headers})
+        await send({"type": "http.response.body", "body": payload})
 
 class RequestBodyLimitMiddleware:
     def __init__(self, application, max_bytes: int = MAX_REQUEST_BODY_BYTES):
@@ -86,6 +124,7 @@ app = FastAPI(
     description="Controlled business workflow simulation and execution.",
 )
 app.add_middleware(RequestBodyLimitMiddleware)
+app.add_middleware(APIKeyMiddleware)
 store = Store(os.environ.get("MIMIC_DB", "mimic.db"))
 store.initialize_inventory({"KEYBOARD": 100, "MOUSE": 250})
 runtime = Runtime(store)
