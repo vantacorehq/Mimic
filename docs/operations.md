@@ -4,12 +4,26 @@ This guide covers the shipped SQLite-backed service. MIMIC is a single-process a
 
 ## Start and verify
 
-Install the package and start the API:
+Install the package and start the API. The default bind address is loopback. The CLI blocks non-loopback binding unless a strong `MIMIC_API_KEY` is configured:
 
 ```bash
 python -m pip install -e .
 mimic serve --host 127.0.0.1 --port 8000
 ```
+
+To intentionally listen on a network interface, configure a high-entropy API key first (at least 32 non-whitespace characters), then bind explicitly:
+
+```bash
+# Linux / macOS
+export MIMIC_API_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+mimic serve --host 0.0.0.0 --port 8000
+
+# PowerShell
+$env:MIMIC_API_KEY = python -c "import secrets; print(secrets.token_urlsafe(48))"
+mimic serve --host 0.0.0.0 --port 8000
+```
+
+The API key is required on every protected API request as `Authorization: Bearer <key>`. Use TLS and a trusted network gateway for shared deployments; the shared key is not per-user authorization.
 
 Set `MIMIC_DB` before startup to choose a database file:
 
