@@ -27,7 +27,7 @@ def main() -> None:
     if args.command == "serve":
         if not _is_loopback_host(args.host):
             api_key = os.environ.get("MIMIC_API_KEY", "")
-            if len(api_key) < 32 or not api_key.strip():
+            if len(api_key.strip()) < 32:
                 parser.error(
                     "binding to a non-loopback host requires MIMIC_API_KEY "
                     "with at least 32 non-whitespace characters"
