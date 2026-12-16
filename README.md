@@ -193,7 +193,7 @@ Applications register callable handlers with `Runtime.register_action`. The incl
 
 ## Security boundary
 
-The initial service has no user authentication or multi-tenant authorization. It binds to loopback by default and is intended for local development or a trusted environment behind an authentication gateway. Do not expose it publicly as-is. See the [security model](docs/security.md).
+The service binds to loopback by default. Optional shared bearer authentication is available through `MIMIC_API_KEY` (minimum 32 characters); when enabled, API requests require `Authorization: Bearer <key>`. The workspace exposes an **API KEY** control and keeps the credential in page memory only. This is not per-user authorization or multi-tenant access control; use an authentication gateway and TLS for shared or internet-facing deployments. See the [security model](docs/security.md).
 
 ## Development
 
