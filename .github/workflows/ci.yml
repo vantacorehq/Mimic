@@ -25,6 +25,7 @@ jobs:
       - run: ruff format --check .
       - run: pytest
       - run: python scripts/generate_media.py
+      - run: python scripts/validate_readme_assets.py
       - run: python scripts/validate_gif.py docs/media/console-preview.gif docs/media/audit-trace.gif
       - run: python examples/order_intake.py
       - run: python -m pip wheel --no-deps . --wheel-dir dist
