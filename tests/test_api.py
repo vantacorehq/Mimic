@@ -381,3 +381,27 @@ def test_request_body_limit_counts_streamed_chunks_without_content_length():
     assert b"".join(message.get("body", b"") for message in responses[1:]) == (
         b'{"detail":"request body exceeds 1 MiB"}'
     )
+
+
+def test_api_key_middleware_protects_api_routes_but_keeps_health_public(monkeypatch):
+    monkeypatch.setenv("MIMIC_API_KEY", "k" * 40)
+    client = TestClient(api.app)
+    assert client.get("/health").status_code == 200
+    assert client.get("/inventory").status_code == 401
+    assert client.get("/inventory", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    accepted = client.get("/inventory", headers={"Authorization": "Bearer " + "k" * 40})
+    assert accepted.status_code == 200
+
+
+def test_api_key_middleware_fails_closed_for_weak_configured_key(monkeypatch):
+    monkeypatch.setenv("MIMIC_API_KEY", "too-short")
+    response = TestClient(api.app).get("/inventory")
+    assert response.status_code == 503
+    assert "at least 32 characters" in response.json()["detail"]
+
+
+def test_api_key_middleware_allows_workspace_assets(monkeypatch):
+    monkeypatch.setenv("MIMIC_API_KEY", "k" * 40)
+    client = TestClient(api.app)
+    assert client.get("/").status_code == 200
+    assert client.get("/web/media/mimic-mark.svg").status_code == 200
