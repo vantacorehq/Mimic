@@ -13,9 +13,7 @@ def test_serve_defaults_to_loopback_without_api_key(monkeypatch):
 
     cli.main()
 
-    assert calls == [
-        (("mimic.api:app",), {"host": "127.0.0.1", "port": 8000})
-    ]
+    assert calls == [(("mimic.api:app",), {"host": "127.0.0.1", "port": 8000})]
 
 
 @pytest.mark.parametrize("host", ["0.0.0.0", "::", "192.0.2.10", "mimic.example.com"])
