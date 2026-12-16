@@ -181,6 +181,51 @@ def save_animation(name: str, frames: list[Image.Image]) -> None:
     )
 
 
+def make_static_assets() -> None:
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    logo = Image.new("RGB", (512, 512), BG)
+    draw = ImageDraw.Draw(logo)
+    draw.rounded_rectangle((28, 28, 484, 484), 92, fill=(11, 17, 27), outline=BORDER, width=7)
+    draw.rounded_rectangle((52, 52, 460, 460), 72, outline=(35, 55, 75), width=3)
+    mark_font = load_font(250, True)
+    bounds = draw.textbbox((0, 0), "M", font=mark_font)
+    draw.text(((512 - (bounds[2] - bounds[0])) / 2 - bounds[0], 105 - bounds[1]), "M", font=mark_font, fill=CYAN, stroke_width=2, stroke_fill=BLUE)
+    draw.ellipse((385, 88, 425, 128), fill=GREEN)
+    logo.save(OUTPUT / "mimic-mark.png", optimize=True)
+
+    width, height = 1200, 360
+    diagram = Image.new("RGB", (width, height), BG)
+    draw = ImageDraw.Draw(diagram)
+    title_font = load_font(26, True)
+    stage_font = load_font(19, True)
+    desc_font = load_font(13)
+    small_font = load_font(14)
+    draw.rounded_rectangle((12, 12, width - 12, height - 12), 22, fill=(12, 21, 34), outline=BORDER, width=2)
+    draw.text((42, 35), "WORKFLOW LIFECYCLE", font=title_font, fill=TEXT)
+    draw.text((42, 72), "Controlled transitions · explicit approval · verifiable history", font=small_font, fill=MUTED)
+    stages = [
+        ("1", "DESIGN", "Validate the graph", CYAN),
+        ("2", "SIMULATE", "No handler side effects", BLUE),
+        ("3", "APPROVE", "Human authorization", AMBER),
+        ("4", "EXECUTE", "Registered agents only", GREEN),
+        ("5", "AUDIT", "SHA-256 hash chain", CYAN),
+    ]
+    xs = [40, 274, 508, 742, 976]
+    for index, ((number, name, description, color), x) in enumerate(zip(stages, xs, strict=True)):
+        draw.rounded_rectangle((x, 132, x + 184, 252), 15, fill=(20, 37, 56), outline=color, width=3)
+        draw.ellipse((x + 16, 148, x + 48, 180), fill=(30, 55, 75))
+        draw.text((x + 27, 154), number, font=desc_font, fill=color)
+        draw.text((x + 18, 194), name, font=stage_font, fill=TEXT)
+        draw.text((x + 18, 223), description, font=desc_font, fill=MUTED)
+        if index < len(stages) - 1:
+            end = xs[index + 1] - 10
+            draw.line((x + 191, 192, end, 192), fill=(99, 130, 156), width=3)
+            draw.polygon([(end, 192), (end - 10, 185), (end - 10, 199)], fill=(99, 130, 156))
+    draw.line((1068, 270, 1068, 296, 132, 296, 132, 270), fill=BLUE, width=3)
+    draw.text((600, 318), "Every transition is persisted and traceable", anchor="mm", font=small_font, fill=MUTED)
+    diagram.save(OUTPUT / "workflow-loop.png", optimize=True)
+
+
 if __name__ == "__main__":
     save_animation("console-preview.gif", make_console())
     save_animation("audit-trace.gif", make_audit())
