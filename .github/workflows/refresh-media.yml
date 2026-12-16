@@ -26,12 +26,12 @@ jobs:
       - run: python scripts/generate_media.py
       - name: Commit refreshed animations
         run: |
-          if git diff --quiet -- docs/media/console-preview.gif docs/media/audit-trace.gif; then
+          if git diff --quiet -- docs/media/console-preview.gif docs/media/audit-trace.gif docs/media/mimic-mark.png docs/media/workflow-loop.png; then
             echo "Animated media is already current."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/media/console-preview.gif docs/media/audit-trace.gif
+          git add docs/media/console-preview.gif docs/media/audit-trace.gif docs/media/mimic-mark.png docs/media/workflow-loop.png docs/media/mimic-mark.png docs/media/workflow-loop.png
           git commit -m "Refresh animated product media"
           git push
