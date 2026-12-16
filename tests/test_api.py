@@ -405,3 +405,8 @@ def test_api_key_middleware_allows_workspace_assets(monkeypatch):
     client = TestClient(api.app)
     assert client.get("/").status_code == 200
     assert client.get("/web/media/mimic-mark.svg").status_code == 200
+
+def test_api_key_middleware_rejects_whitespace_padded_short_key(monkeypatch):
+    monkeypatch.setenv("MIMIC_API_KEY", " " * 20 + "x" * 12)
+    response = TestClient(api.app).get("/inventory")
+    assert response.status_code == 503
