@@ -60,3 +60,13 @@ def test_serve_accepts_non_loopback_host_with_strong_api_key(monkeypatch):
     cli.main()
 
     assert calls == [{"host": "0.0.0.0", "port": 9000}]
+
+
+def test_serve_refuses_whitespace_padded_short_api_key(monkeypatch):
+    monkeypatch.setenv("MIMIC_API_KEY", " " * 20 + "x" * 12)
+    monkeypatch.setattr(sys, "argv", ["mimic", "serve", "--host", "0.0.0.0"])
+
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main()
+
+    assert exc_info.value.code == 2
