@@ -45,14 +45,27 @@ class APIKeyMiddleware:
         headers = dict(scope.get("headers", []))
         authorization = headers.get(b"authorization", b"").decode("latin-1")
         scheme, _, supplied = authorization.partition(" ")
-        if scheme.lower() != "bearer" or not supplied or not hmac.compare_digest(supplied, expected):
-            await self._reject(send, 401, "valid bearer token required", [(b"www-authenticate", b"Bearer")])
+        if (
+            scheme.lower() != "bearer"
+            or not supplied
+            or not hmac.compare_digest(supplied, expected)
+        ):
+            await self._reject(
+                send,
+                401,
+                "valid bearer token required",
+                [(b"www-authenticate", b"Bearer")],
+            )
             return
         await self.application(scope, receive, send)
 
     async def _reject(self, send, status: int, detail: str, extra_headers=None):
         payload = json.dumps({"detail": detail}, separators=(",", ":")).encode("utf-8")
-        headers = [(b"content-type", b"application/json"), (b"content-length", str(len(payload)).encode("ascii")), *(extra_headers or [])]
+        headers = [
+            (b"content-type", b"application/json"),
+            (b"content-length", str(len(payload)).encode("ascii")),
+            *(extra_headers or []),
+        ]
         await send({"type": "http.response.start", "status": status, "headers": headers})
         await send({"type": "http.response.body", "body": payload})
 
