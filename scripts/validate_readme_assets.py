@@ -1,15 +1,15 @@
 from __future__ import annotations
 
-import re
-import sys
 from html.parser import HTMLParser
 from pathlib import Path
+from re import compile as compile_pattern
+from sys import stderr
 from urllib.parse import unquote, urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
-MARKDOWN_IMAGE = re.compile(r"!\[[^\]]*\]\(([^)]+)\)")
+MARKDOWN_IMAGE = compile_pattern(r"!\[[^\]]*\]\(([^)]+)\)")
 
 
 class ImageSources(HTMLParser):
@@ -56,7 +56,7 @@ def validate() -> int:
 
     if failures:
         for failure in failures:
-            print(f"README asset error: {failure}", file=sys.stderr)
+            print(f"README asset error: {failure}", file=stderr)
         return 1
 
     print(f"README assets: {checked} local image reference(s) verified.")
