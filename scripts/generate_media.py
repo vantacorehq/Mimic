@@ -183,4 +183,5 @@ def save_animation(name: str, frames: list[Image.Image]) -> None:
 
 if __name__ == "__main__":
     save_animation("console-preview.gif", make_console())
-    save_animation("audit-trace.gif", make_audit())\n    make_static_assets()
+    save_animation("audit-trace.gif", make_audit())
+    make_static_assets()
