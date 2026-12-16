@@ -39,7 +39,7 @@ class APIKeyMiddleware:
         if not expected:
             await self.application(scope, receive, send)
             return
-        if len(expected) < 32:
+        if len(expected.strip()) < 32:
             await self._reject(send, 503, "MIMIC_API_KEY must contain at least 32 characters")
             return
         headers = dict(scope.get("headers", []))
