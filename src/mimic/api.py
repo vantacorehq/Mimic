@@ -48,7 +48,7 @@ class APIKeyMiddleware:
         if (
             scheme.lower() != "bearer"
             or not supplied
-            or not hmac.compare_digest(supplied, expected)
+            or not hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8"))
         ):
             await self._reject(
                 send,
