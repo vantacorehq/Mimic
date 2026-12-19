@@ -411,3 +411,12 @@ def test_api_key_middleware_rejects_whitespace_padded_short_key(monkeypatch):
     monkeypatch.setenv("MIMIC_API_KEY", " " * 20 + "x" * 12)
     response = TestClient(api.app).get("/inventory")
     assert response.status_code == 503
+
+def test_api_key_middleware_rejects_non_ascii_credentials_without_server_error(monkeypatch):
+    monkeypatch.setenv("MIMIC_API_KEY", "a" * 32)
+    response = TestClient(api.app).get(
+        "/inventory",
+        headers={"Authorization": "Bearer " + "é" * 32},
+    )
+    assert response.status_code == 401
+    assert response.json() == {"detail": "valid bearer token required"}
