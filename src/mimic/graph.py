@@ -62,7 +62,7 @@ def _references(value: Any, step_ids: set[str]) -> list[tuple[str, str]]:
             if not matches:
                 raise WorkflowError(f"invalid result reference: {reference!r}")
             source = max(matches, key=len)
-            path = reference[len(source) + 1:] if reference != source else ""
+            path = reference[len(source) + 1 :] if reference != source else ""
             if path and any(not part for part in path.split(".")):
                 raise WorkflowError(f"invalid result reference: {reference!r}")
             found.append((source, path))
