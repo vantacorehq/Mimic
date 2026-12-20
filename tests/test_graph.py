@@ -170,6 +170,7 @@ def test_step_input_size_limit_counts_utf8_bytes():
     with pytest.raises(ValueError, match="32 KiB"):
         make_workflow([{"id": "step", "action": "echo", "input": {"text": "é" * 17000}}])
 
+
 def test_result_reference_supports_step_ids_containing_dots():
     from mimic.graph import validate_result_references
     from mimic.runtime import Runtime
