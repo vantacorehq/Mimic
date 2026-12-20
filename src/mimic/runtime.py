@@ -174,7 +174,7 @@ class Runtime:
                 if not matches:
                     raise WorkflowError(f"result reference {reference!r} does not exist")
                 source = max(matches, key=len)
-                path = reference[len(source) + 1:] if reference != source else ""
+                path = reference[len(source) + 1 :] if reference != source else ""
                 resolved: Any = results[source]
                 if path:
                     for part in path.split("."):
