@@ -169,3 +169,30 @@ def test_step_input_rejects_excessive_value_count():
 def test_step_input_size_limit_counts_utf8_bytes():
     with pytest.raises(ValueError, match="32 KiB"):
         make_workflow([{"id": "step", "action": "echo", "input": {"text": "é" * 17000}}])
+
+def test_result_reference_supports_step_ids_containing_dots():
+    from mimic.graph import validate_result_references
+    from mimic.runtime import Runtime
+    from mimic.store import Store
+
+    received = []
+    runtime = Runtime(Store(":memory:"))
+    runtime.register_action("echo", lambda payload: {"value": payload})
+    runtime.register_action("consume", lambda payload: received.append(payload) or {"ok": True})
+    workflow = make_workflow(
+        [
+            {"id": "source.v1", "action": "echo", "input": {"answer": 42}},
+            {
+                "id": "consumer",
+                "action": "consume",
+                "depends_on": ["source.v1"],
+                "input": {"answer": {"$ref": "source.v1.value.answer"}},
+            },
+        ]
+    )
+
+    validate_result_references(workflow)
+    result = runtime.create_run(workflow, "execute")
+    assert result["status"] == "completed"
+    assert received == [{"answer": 42}]
+
