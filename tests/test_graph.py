@@ -179,9 +179,7 @@ def test_result_reference_supports_step_ids_containing_dots():
     received = []
     runtime = Runtime(Store(":memory:"))
     runtime.register_action("echo", lambda payload: {"value": payload})
-    runtime.register_action(
-        "consume", lambda payload: received.append(payload) or {"ok": True}
-    )
+    runtime.register_action("consume", lambda payload: received.append(payload) or {"ok": True})
     workflow = make_workflow(
         [
             {"id": "source.v1", "action": "echo", "input": {"answer": 42}},
