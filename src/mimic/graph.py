@@ -45,7 +45,7 @@ def execution_order(workflow: WorkflowDefinition) -> list[str]:
     return ordered
 
 
-def _references(value: Any) -> list[tuple[str, str]]:
+def _references(value: Any, step_ids: set[str]) -> list[tuple[str, str]]:
     found: list[tuple[str, str]] = []
     if isinstance(value, dict):
         if "$ref" in value:
@@ -54,18 +54,24 @@ def _references(value: Any) -> list[tuple[str, str]]:
                     "a result reference must be an object containing only a string $ref"
                 )
             reference = value["$ref"]
-            source, separator, path = reference.partition(".")
-            if not source or (
-                separator and (not path or any(not part for part in path.split(".")))
-            ):
+            matches = [
+                step_id
+                for step_id in step_ids
+                if reference == step_id or reference.startswith(step_id + ".")
+            ]
+            if not matches:
                 raise WorkflowError(f"invalid result reference: {reference!r}")
-            found.append((source, path if separator else ""))
+            source = max(matches, key=len)
+            path = reference[len(source) + 1:] if reference != source else ""
+            if path and any(not part for part in path.split(".")):
+                raise WorkflowError(f"invalid result reference: {reference!r}")
+            found.append((source, path))
         else:
             for item in value.values():
-                found.extend(_references(item))
+                found.extend(_references(item, step_ids))
     elif isinstance(value, list):
         for item in value:
-            found.extend(_references(item))
+            found.extend(_references(item, step_ids))
     return found
 
 
@@ -82,9 +88,7 @@ def validate_result_references(workflow: WorkflowDefinition) -> None:
             allowed.update(ancestors[dependency])
         ancestors[step_id] = allowed
 
-        for source, _path in _references(step.input):
-            if source not in steps:
-                raise WorkflowError(f"step {step_id!r} references unknown result source {source!r}")
+        for source, _path in _references(step.input, set(steps)):
             if source not in allowed:
                 raise WorkflowError(
                     f"step {step_id!r} references {source!r} without depending on it"
