@@ -135,6 +135,10 @@ Requires Python 3.11 or newer.
 python -m venv .venv
 source .venv/bin/activate
 # Windows: .venv\Scripts\activate
+
+<p align="center">
+  <img src="docs/architecture.svg" alt="Order-to-audit workflow" width="100%">
+</p>
 python -m pip install -e ".[dev]"
 pytest
 mimic serve
