@@ -417,7 +417,7 @@ def test_api_key_middleware_rejects_non_ascii_credentials_without_server_error(m
     monkeypatch.setenv("MIMIC_API_KEY", "a" * 32)
     response = TestClient(api.app).get(
         "/inventory",
-        headers={"Authorization": "Bearer " + "é" * 32},
+        headers=[(b"authorization", b"Bearer " + ("é" * 32).encode("latin-1"))],
     )
     assert response.status_code == 401
     assert response.json() == {"detail": "valid bearer token required"}
