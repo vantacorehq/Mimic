@@ -166,11 +166,17 @@ class Runtime:
                 if len(value) != 1 or not isinstance(value["$ref"], str):
                     raise WorkflowError("malformed result reference")
                 reference = value["$ref"]
-                source, separator, path = reference.partition(".")
-                if source not in results:
-                    raise WorkflowError(f"result for dependency {source!r} is unavailable")
+                matches = [
+                    step_id
+                    for step_id in results
+                    if reference == step_id or reference.startswith(step_id + ".")
+                ]
+                if not matches:
+                    raise WorkflowError(f"result reference {reference!r} does not exist")
+                source = max(matches, key=len)
+                path = reference[len(source) + 1:] if reference != source else ""
                 resolved: Any = results[source]
-                if separator:
+                if path:
                     for part in path.split("."):
                         if isinstance(resolved, dict) and part in resolved:
                             resolved = resolved[part]
@@ -306,7 +312,7 @@ class Runtime:
     def retry_interrupted_step(
         self, run_id: str, step_id: str, reason: str, confirmed_no_effect: bool
     ) -> dict[str, Any]:
-        """Authorize a retry only after an operator reconciles the prior attempt."""
+        """Authorize a retry only after an operator reconciles external effects."""
         if not isinstance(reason, str) or not reason.strip():
             raise WorkflowError("retry reason must be a non-empty explanation")
         if confirmed_no_effect is not True:
