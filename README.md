@@ -142,6 +142,7 @@ source .venv/bin/activate
 
 python -m pip install -e ".[dev]"
 pytest
+python bench_mimic.py
 mimic serve
 ```
 
@@ -164,6 +165,10 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000) for the operations workspace
 | `GET /runs/{run_id}/events/page` | Read up to 500 audit events with an `after_sequence` cursor for bounded pagination. |
 | `GET /runs/{run_id}/audit/verify` | Verify the per-run audit hash chain and return its head hash. |
 | `GET /runs/{run_id}/audit/export` | Export a versioned JSONL archive only after the complete hash chain verifies. |
+
+## Performance evidence
+
+`bench_mimic.py` executes a deterministic 250-step dependency chain in SQLite memory over 51 rounds and reports workflow throughput, p50/p99 end-to-end run latency, and p50/p99 audit-chain verification latency. CI archives the Python 3.12 output. This measures the local workflow engine and SQLite path, not external integrations or network side effects.
 
 ## Engineering guarantees
 
