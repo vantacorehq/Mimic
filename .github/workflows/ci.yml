@@ -24,6 +24,16 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest
+      - name: Run workflow runtime and audit-chain benchmark
+        if: matrix.python-version == '3.12'
+        run: python bench_mimic.py | tee mimic-benchmark.txt
+      - name: Upload runtime benchmark measurements
+        if: matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mimic-runtime-benchmarks
+          path: mimic-benchmark.txt
+          retention-days: 30
       - run: python scripts/generate_media.py
       - run: python scripts/validate_readme_assets.py
       - run: python scripts/validate_gif.py docs/media/console-preview.gif docs/media/audit-trace.gif
