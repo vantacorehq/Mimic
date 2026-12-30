@@ -192,7 +192,7 @@ def test_result_reference_supports_step_ids_containing_dots():
         ]
     )
 
-    validate_result_references(workflow)
+    assert validate_result_references(workflow) is None
     result = runtime.create_run(workflow, "execute")
     assert result["status"] == "completed"
     assert received == [{"answer": 42}]
